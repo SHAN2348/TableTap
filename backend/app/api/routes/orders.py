@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.schemas.order import OrderCreate
 from app.services.orders import OrderError, place_order
+from app.services.bill import get_session_bill
 
 router = APIRouter(prefix="/sessions", tags=["orders"])
 
@@ -23,3 +24,10 @@ def create_order(session_id: int, payload: OrderCreate, db: Session = Depends(ge
         "is_add_on": order.is_add_on,
         "kitchen_status": order.kitchen_status,
     }
+
+@router.get("/{session_id}/bill")
+def get_bill(session_id: int, db: Session = Depends(get_db)):
+    try:
+        return get_session_bill(db, session_id)
+    except OrderError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
