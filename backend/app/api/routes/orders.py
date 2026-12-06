@@ -1,22 +1,41 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.db.database import get_db
+from app.models.table_session import TableSession
+from app.realtime.manager import manager
 from app.schemas.order import OrderCreate
-from app.services.orders import OrderError, place_order
 from app.services.bill import get_session_bill
+from app.services.orders import OrderError, place_order
 
 router = APIRouter(prefix="/sessions", tags=["orders"])
 
 
 @router.post("/{session_id}/orders", status_code=201)
-def create_order(session_id: int, payload: OrderCreate, db: Session = Depends(get_db)):
+async def create_order(session_id: int, payload: OrderCreate, db: Session = Depends(get_db)):
     items = [(item.menu_item_id, item.quantity) for item in payload.items]
     try:
-        order = place_order(db, session_id, items)
+        # place_order does blocking database work, so it runs in a thread.
+        # This keeps the event loop free for WebSocket traffic.
+        order = await run_in_threadpool(place_order, db, session_id, items)
     except OrderError as exc:
-        # A business-rule violation is the client's fault, so it's a 400.
         raise HTTPException(status_code=400, detail=str(exc))
+
+    # Only after place_order has committed do we tell the kitchen.
+    restaurant_id = (
+        db.query(TableSession.restaurant_id).filter(TableSession.id == session_id).scalar()
+    )
+    await manager.broadcast(
+        restaurant_id,
+        {
+            "event": "new_order",
+            "order_id": order.id,
+            "session_id": order.session_id,
+            "is_add_on": order.is_add_on,
+            "kitchen_status": order.kitchen_status,
+        },
+    )
 
     return {
         "id": order.id,
@@ -24,6 +43,7 @@ def create_order(session_id: int, payload: OrderCreate, db: Session = Depends(ge
         "is_add_on": order.is_add_on,
         "kitchen_status": order.kitchen_status,
     }
+
 
 @router.get("/{session_id}/bill")
 def get_bill(session_id: int, db: Session = Depends(get_db)):
