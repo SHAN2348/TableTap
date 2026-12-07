@@ -4,6 +4,7 @@ from app.models.menu_item import MenuItem
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.table_session import TableSession
+from app.models.payment import Payment
 
 
 class OrderError(ValueError):
@@ -35,6 +36,13 @@ def place_order(db: Session, session_id: int, items: list[tuple[int, int]]) -> O
             raise OrderError("Session not found.")
         if table_session.status != "active":
             raise OrderError("This session is no longer accepting orders.")
+        pending_payment = (
+            db.query(Payment)
+            .filter(Payment.session_id == session_id, Payment.status == "pending")
+            .first()
+        )
+        if pending_payment is not None:
+            raise OrderError("A payment is in progress for this bill. Orders are closed until it finishes.")
 
         menu_ids = [menu_id for menu_id, _ in items]
         menu_items = (

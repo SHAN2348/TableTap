@@ -111,6 +111,7 @@ Nothing in progress.
 - [ ] Known limit: the WebSocket manager keeps connections in memory, so it works on one server process only. A multi-process deployment would need a shared channel such as Redis
 - [ ] Security: the kitchen socket and status endpoints have no authentication yet (Module 6)
 - [ ] Commit Module 4 and push, if not yet done
+- [ ] Block new orders and a second online payment while an online payment is pending for the session (fix in Module 5, before the payment route)
 
 ## Notes from this session
 - Files created with `code <path>` from the wrong folder land in the root `app\`. Run `code` from inside `backend` for backend files.
@@ -142,3 +143,5 @@ Nothing in progress.
 ## Session log
 - **2026-12-05 (session 1):** Environment set up, accounts verified, repository created and pushed. Modules 1 and 2 completed. Module 3 started with the billing calculation.
 - **2026-12-06 (session 2):** Module 3 completed: order placement with row locking, add-on logic, sold-out handling, price snapshots, running bill endpoint, and unit and concurrency tests. Module 4 backend completed: WebSocket kitchen channel, live new-order broadcast, status updates with transition rules, and catch-up sync endpoint. Fixed Windows path problems, the pytest import path, Pylance workspace warnings, and a missing model import in the concurrency test.
+
+

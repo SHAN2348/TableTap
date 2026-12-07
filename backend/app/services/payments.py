@@ -23,6 +23,13 @@ def start_online_payment(db: Session, session_id: int, customer_phone: str) -> d
             raise OrderError("Session not found.")
         if table_session.status != "active":
             raise OrderError("Only an active session can be paid.")
+        pending_payment = (
+            db.query(Payment)
+            .filter(Payment.session_id == session_id, Payment.status == "pending")
+            .first()
+        )
+        if pending_payment is not None:
+            raise OrderError("A payment is already in progress for this bill.")
 
         # The amount comes from the server's own calculation, never from the client.
         total_paise = get_session_bill(db, session_id)["total_paise"]
