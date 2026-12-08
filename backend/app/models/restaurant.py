@@ -10,4 +10,6 @@ class Restaurant(Base):
     address = Column(String(255))
     owner_email = Column(String(255), unique=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
+    # Shared login for kitchen staff. Separate from the owner's password.
+    kitchen_password_hash = Column(String(255))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
