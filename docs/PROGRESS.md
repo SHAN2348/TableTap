@@ -1,6 +1,6 @@
 # TableTap: Progress Log
 
-Last updated: 2026-12-08 (session 3)
+Last updated: 2026-12-08 (session 3, evening)
 
 ---
 
@@ -22,13 +22,14 @@ Last updated: 2026-12-08 (session 3)
 - [x] Project folder `C:\Users\hp\Documents\tableTap` (renamed from `dineqr`)
 - [x] Git repository created and connected to GitHub
 - [x] Backend virtual environment in `backend\.venv`
-- [x] Backend packages: fastapi, uvicorn, sqlalchemy, psycopg[binary], python-dotenv, pytest, httpx
-- [x] `backend/requirements.txt` regenerated with `pip freeze` after adding httpx
+- [x] Backend packages: fastapi, uvicorn, sqlalchemy, psycopg[binary], python-dotenv, pytest, httpx, pwdlib[argon2], pyjwt
+- [x] `backend/requirements.txt` regenerated with `pip freeze` after the security packages were added
 - [x] `.gitignore` excludes `.venv`, `.env`, `__pycache__`, `node_modules`
 - [x] Neon PostgreSQL project created, connection string in `backend/.env`
 - [x] Render, Vercel, Cloudinary accounts (from an earlier project, reused)
 - [x] GitHub account
 - [x] Cashfree sandbox account. Payment Gateway test App ID and Secret Key saved in `backend\.env` (values never shared in chat)
+- [x] `JWT_SECRET` saved in `backend\.env` (random value, never shared in chat)
 - [x] Razorpay: abandoned, do not use
 
 ### Module 1: Database (complete, committed as `be64da8`)
@@ -71,36 +72,56 @@ Last updated: 2026-12-08 (session 3)
 - [x] `app/api/routes/orders.py`: order creation is async, runs database work in a thread pool, and broadcasts `new_order` after commit
 - [x] Verified: live `new_order` event, catch-up call, status change event, invalid move rejected with 400
 - [ ] Browser reconnect loop (client side). Deferred to Module 9
-- [ ] Kitchen connection has no authentication yet. Added in Module 6
 
 ### Module 5: Payments with Cashfree sandbox (complete except two checks)
 - [x] `app/core/config.py`: `get_required(name)` reads settings and fails with a clear message
 - [x] `app/services/webhook_signature.py`: `compute_signature`, `verify_signature` (constant-time comparison), `is_fresh` (5-minute replay window)
 - [x] `tests/test_webhook_signature.py`: 7 tests pass
 - [x] `app/services/cashfree.py`: `create_cashfree_order` calls `POST https://sandbox.cashfree.com/pg/orders` with the Payment Gateway keys, amount converted to rupees only at this boundary, 10-second timeout
-- [x] `app/services/payments.py`: `start_online_payment` locks the session, calculates the total on the server, records a pending payment, calls the gateway outside the lock, marks the payment `failed` if the gateway call fails, and rejects a second pending payment for the same session
+- [x] `app/services/payments.py`: `start_online_payment` locks the session, calculates the total on the server, records a pending payment, calls the gateway outside the lock, marks the payment `failed` if the gateway call fails, rejects a second pending payment for the same session
 - [x] `app/api/routes/payments.py`: `POST /api/sessions/{session_id}/payments/online`, phone number validated by pattern, returns 201 with `payment_session_id`
 - [x] Verified live in the Cashfree sandbox: order created (201, amount 72000 paise); the 401 from wrong keys was recorded as `failed`; a repeat request while pending returned 400
-- [x] `app/services/payment_webhook.py`: `apply_cashfree_event` matches on `order.order_id`, rejects amount mismatches, is idempotent through final statuses, closes the session only on `SUCCESS`, and frees the table on `FAILED` or `USER_DROPPED`
+- [x] `app/services/payment_webhook.py`: `apply_cashfree_event` matches on `order.order_id`, rejects amount mismatches, is idempotent through final statuses, closes the session only on `SUCCESS`, frees the table on `FAILED` or `USER_DROPPED`
 - [x] `app/api/routes/webhooks.py`: `POST /api/webhooks/cashfree` reads the raw body, verifies the signature with the client secret, checks freshness, then parses and applies the event
-- [x] `scripts/send_test_webhook.py`: signed local test, signs the exact body bytes
+- [x] `scripts/send_test_webhook.py`: signed local test that signs the exact body bytes
 - [x] Verified: signed `SUCCESS` webhook returned `completed`; payment 2 is `completed`; session 1 is `closed` with a timestamp
-- [x] Fixed: `NoReferencedTableError` in the webhook path. `app/models/__init__.py` now imports every model, so no module can miss a foreign-key table
-- [ ] Duplicate-delivery check: run the same webhook command again. Expected `"outcome": "ignored: already final"`
-- [ ] Forged-signature check: a request with a wrong signature should return `401 Invalid signature.` (covered by unit tests; confirm through the route once)
-- [ ] Confirm the real signing key with Cashfree. The local test signs with the client secret, and that matches Cashfree's payment docs, but no real Cashfree webhook has arrived yet. This needs a public address (ngrok or deployment)
-- [ ] Pending payments that never get a webhook stay `pending` and block the bill. Add an expiry or staff cancel path (Module 8 or the owner dashboard)
+- [x] Verified: duplicate delivery returns `ignored: already final`; forged signature returns `401 Invalid signature.`
+- [x] Fixed: `NoReferencedTableError` in the webhook path. `app/models/__init__.py` now imports every model centrally
+- [ ] Confirm the real signing key with Cashfree. The local test signs with the client secret, which matches Cashfree's payment docs, but no real Cashfree webhook has arrived yet. Needs a public address (ngrok or deployment)
+- [ ] Pending payments that never get a webhook stay `pending` and block the bill. Add an expiry or staff cancel path (owner dashboard, Module 10)
+
+### Module 6: Security (in progress: kitchen and admin done; table PIN and rate limits remaining)
+- [x] `app/core/security.py`: Argon2 password hashing (`pwdlib`), admin and kitchen JWT creation and decoding (`pyjwt`), each token carries a `role` claim so one role can't open the other's routes
+- [x] `app/api/routes/auth.py`:
+  - `POST /api/auth/admin/login`: owner email and password, returns an admin token (8 hours). Same error for unknown email and wrong password
+  - `POST /api/auth/kitchen/login`: restaurant ID and shared kitchen password, returns a kitchen token (12 hours)
+- [x] Restaurant 1 has an owner password hash and a kitchen password hash in Neon (the `kitchen_password_hash` column was added with a manual `ALTER TABLE`)
+- [x] `app/models/restaurant.py`: `kitchen_password_hash` column added to the model
+- [x] `app/core/kitchen_auth.py`: `HTTPBearer` scheme (the Authorize button appears in `/docs`), `require_kitchen_header` for HTTP routes, `check_kitchen_token` for the WebSocket
+- [x] `app/api/routes/kitchen.py`:
+  - The WebSocket requires `?token=`. Invalid tokens are accepted then closed with code 1008
+  - `GET /api/kitchen/{restaurant_id}/orders` requires a kitchen token for the same restaurant
+  - `PATCH /api/kitchen/orders/{order_id}/status` requires a kitchen token, and checks that the order belongs to the token's restaurant before changing anything (403 otherwise)
+- [x] Verified:
+  - Admin login and kitchen login return tokens
+  - Status change without a token returns 401 when logged out; with a valid token it returns 200
+  - Authenticated WebSocket stays connected and receives `status_changed` events
+  - Unauthenticated WebSocket closes with 1008
+- [ ] Check the admin route is protected by a token before the owner dashboard is built (Module 10)
+- [ ] Table PIN gate: 4-digit PIN check that issues a short-lived table token (`role: "table"`), so customers don't re-enter the PIN on each request
+- [ ] Rate limiting: PIN attempts and admin login attempts. Lock after repeated failures for a time window
+- [ ] Commit the kitchen security work if not yet pushed
 
 ## In progress
 
-Nothing in progress.
+Module 6: table PIN gate and rate limiting.
 
 ## Remaining
 
 | Module | Phase | Work |
 |---|---|---|
-| 5 (checks) | 2 | Duplicate-delivery and forged-signature checks; real Cashfree webhook once a public address exists |
-| 6 | 2 | Table PIN gate with rate limiting and session token; admin login (hashed passwords, JWT); authentication for kitchen socket and status endpoints |
+| 5 (checks) | 2 | Real Cashfree webhook once a public address exists (ngrok or deployment) |
+| 6 (remaining) | 2 | Table PIN gate with rate limiting and table token; rate limiting on admin login |
 | 7 | 3 | Customer app: QR menu, PIN gate, bilingual switcher |
 | 8 | 3 | Cart, order tracker, service buttons, checkout (Cashfree checkout in the browser) |
 | 9 | 4 | Kitchen display with sound alerts, status buttons, browser reconnect loop calling the catch-up endpoint |
@@ -112,28 +133,31 @@ Nothing in progress.
 - [ ] UptimeRobot (Module 11)
 
 ## Open items
-- [ ] Add a seed script before deployment, so the sample menu isn't lost when the database is recreated
+- [ ] Seed script before deployment, so the sample menu isn't lost when the database is recreated
 - [ ] Clear development test data in Neon before deployment: restaurant 1, table T1 (token `test-token-t1`), the test sessions, orders, and payments
-- [ ] Test data: session 1 is now `closed`. Start a new session (new table or new session row) before testing orders again
-- [ ] Add a shared `tests/conftest.py` that imports every model once for the test suite
+- [ ] Test data: session 1 is `closed`. Start a new session before testing orders again
+- [ ] Shared `tests/conftest.py` that imports every model once for the test suite
+- [ ] Alembic for schema changes. The `kitchen_password_hash` column was added with a manual `ALTER TABLE`, and `create_all` won't add columns to existing tables. Set up Alembic before deployment
 - [ ] Refinement: the status route and payment route pick 404 or 400 by matching the error text. Replace with separate exception classes when the services grow
 - [ ] Refinement: the payment route returns a raw 500 when Cashfree rejects the call (for example, 401). Catch `httpx.HTTPStatusError` and return a clear `502` with a message
 - [ ] Known limit: the WebSocket manager keeps connections in memory, so it works on one server process only
-- [ ] Security: the kitchen socket and status endpoints have no authentication yet (Module 6)
-- [ ] Confirm the Module 3 to Module 5 commits are pushed: run `git log --oneline` and `git status`
+- [ ] Known limit: the WebSocket token sits in the URL, so it can appear in server logs. Keep kitchen tokens short-lived (12 hours) and never log URLs in production
+- [ ] Confirm the Module 3 to Module 6 commits are pushed: run `git log --oneline` and `git status`
 
 ## Notes from this session
 - Files created with `code <path>` from the wrong folder land in the root `app\`. Run `code` from inside `backend` for backend files.
-- Pylance warnings about unresolved `app.` imports mean the editor's workspace root is wrong, or the file is missing. Confirm the file exists with `Get-ChildItem`, then open `backend` as the folder.
+- Pylance warnings about unresolved `app.` imports mean the editor's workspace root is wrong, or the file is missing. Confirm with `Get-ChildItem`, then open `backend` as the folder.
 - PowerShell differs from Command Prompt. `type nul > file` fails in PowerShell. Use `New-Item -ItemType File`.
 - `NoReferencedTableError` means a table's foreign key points to a model that was never imported. The fix is the central import in `app/models/__init__.py`. Any new model must be added there.
-- Never paste secrets into chat. Check `.env` with a length check or an import test, which shows only the length or True or False.
+- `create_all` creates missing tables but never adds columns to existing ones. Column additions need a manual `ALTER TABLE` until Alembic is in place.
+- In `/docs`, the Authorize button appears only for routes that use `HTTPBearer`. Paste the token alone into Authorize, without the word `Bearer`. In a raw header, the word `Bearer` and one space come first.
+- A WebSocket accepts the connection before it closes with 1008, so the browser briefly fires `onopen`. A close with code 1008 means the token was rejected.
+- Never paste secrets or tokens into chat. Check `.env` with a length check or an import test.
 - Cashfree's docs contain both "webhook secret" and "client secret" wording. The payment docs sign with the client secret, which is what the code uses.
-- Money conversion happens only at the gateway boundary. Cashfree sends and receives rupees as decimals. Everything in the database is paise.
+- Money conversion happens only at the gateway boundary. Cashfree uses rupees as decimals. Everything in the database is paise.
 - Amounts in the webhook are compared in paise. A mismatch leaves the payment `pending` for review and never completes it.
-- Run the server with `uvicorn app.main:app --reload` from `backend`. Restart it after changing `main.py`, a route file, or a model.
-- Local test commands run from `backend`: `python -m scripts.send_test_webhook <gateway_order_id> <amount_in_rupees> SUCCESS`. The amount is in rupees, not paise.
-- Async routes wrap blocking database work in `run_in_threadpool`, so WebSocket connections stay responsive.
+- Local webhook test, from `backend`: `python -m scripts.send_test_webhook <gateway_order_id> <amount_in_rupees> SUCCESS`. The amount is in rupees.
+- Run the server with `uvicorn app.main:app --reload` from `backend`. Restart after changing `main.py`, a route file, or a model.
 
 ## How to resume next session
 1. Open PowerShell and go to the backend:
@@ -150,11 +174,10 @@ Nothing in progress.
    uvicorn app.main:app --reload
    ```
    Then open `http://127.0.0.1:8000/docs`.
-4. Finish the two Module 5 checks: the duplicate webhook, and the forged signature.
-5. Start Module 6: the table PIN gate first, in `app\services\pin.py`.
+4. Start Module 6's remaining work: the table PIN gate in `app\services\table_pin.py`.
 
 ## Session log
 - **2026-12-05 (session 1):** Environment set up, accounts verified, repository created and pushed. Modules 1 and 2 completed. Module 3 started with the billing calculation.
 - **2026-12-06 (session 2):** Module 3 completed, including the running bill and concurrency test. Module 4 backend completed: WebSocket kitchen channel, status updates, catch-up sync. Module 5 started: Razorpay blocked by the PAN requirement, switched to Cashfree sandbox. Webhook signature logic tested. Online payment created in the Cashfree sandbox.
 - **2026-12-07 (session 2, continued):** Guards added so orders and a second payment are blocked while a payment is pending. Payment route and live sandbox order confirmed. Gateway keys fixed after a 401. Webhook route written.
-- **2026-12-08 (session 3):** Webhook verified end to end. A signed `SUCCESS` event completed the payment and closed the session. Fixed the foreign-key import error by loading every model centrally. Module 5 is complete except for the two checks above.
+- **2026-12-08 (session 3):** Webhook verified end to end. A signed `SUCCESS` event completed the payment and closed the session. Fixed the foreign-key import error with a central model import. Module 5 duplicate and forged-signature checks passed. Module 6 started: admin and kitchen login with Argon2 and JWT, kitchen token checks on the WebSocket and status routes, ownership check before status changes. Authenticated WebSocket verified live.
