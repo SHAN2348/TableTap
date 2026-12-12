@@ -1,6 +1,6 @@
 # TableTap: Progress Log
 
-Last updated: 2026-12-12 (session 4)
+Last updated: 2026-12-12 (session 4, evening)
 
 ---
 
@@ -90,7 +90,7 @@ Last updated: 2026-12-12 (session 4)
 - [ ] Confirm the real signing key with Cashfree. The local test signs with the client secret, which matches Cashfree's payment docs, but no real Cashfree webhook has arrived yet. Needs a public address (ngrok or deployment)
 - [ ] Pending payments that never get a webhook stay `pending` and block the bill. Add an expiry or staff cancel path (owner dashboard, Module 10)
 
-### Module 6: Security (kitchen, admin, and table PIN done; admin login rate limiting remaining)
+### Module 6: Security (complete except owner route protection, which comes with Module 10)
 - [x] `app/core/security.py`: Argon2 password hashing (`pwdlib`), admin, kitchen, and table JWT tokens (`pyjwt`). Each token has a `role` claim, so one role can't open another's routes
 - [x] `app/api/routes/auth.py`:
   - `POST /api/auth/admin/login`: owner email and password, returns an admin token (8 hours). Same error for unknown email and wrong password
@@ -109,19 +109,20 @@ Last updated: 2026-12-12 (session 4)
   - Counter and lock stored on the table row, checked under a row lock
 - [x] Verified: admin and kitchen login return tokens; status change returns 401 without a token and 200 with one; authenticated WebSocket receives `status_changed`; unauthenticated WebSocket closes with 1008
 - [x] Verified: 20 tests pass (`pytest -v`), including the Neon concurrency test
-- [ ] Rate limiting on admin login (same pattern as the table lock, on the restaurant row)
+- [x] Admin login lockout (2026-12-12): `app/services/admin_login.py`. Five wrong passwords lock the owner account for 15 minutes. During a lock, the right password is refused too. Every failure returns the same 401 message, so the response doesn't reveal which emails have accounts or whether an account is locked
+- [x] Verified: 25 tests pass (`pytest -v`), including the Neon concurrency test and five new admin login tests
 - [ ] Check the owner routes are protected by an admin token before the owner dashboard is built (Module 10). `app/core/auth_deps.py` is unused until then
 
 ## In progress
 
-Module 6: rate limiting for admin login. Then Module 7: wire the table token into the ordering routes.
+Module 7: wire the table token into the ordering routes, then build the customer app.
 
 ## Remaining
 
 | Module | Phase | Work |
 |---|---|---|
 | 5 (checks) | 2 | Real Cashfree webhook once a public address exists (ngrok or deployment) |
-| 6 (remaining) | 2 | Rate limiting on admin login; owner route protection (Module 10) |
+| 6 (remaining) | 2 | Owner route protection (Module 10) |
 | 7 | 3 | Customer app: QR menu, PIN gate, bilingual switcher |
 | 8 | 3 | Cart, order tracker, service buttons, checkout (Cashfree checkout in the browser) |
 | 9 | 4 | Kitchen display with sound alerts, status buttons, browser reconnect loop calling the catch-up endpoint |
@@ -174,7 +175,7 @@ Module 6: rate limiting for admin login. Then Module 7: wire the table token int
    uvicorn app.main:app --reload
    ```
    Then open `http://127.0.0.1:8000/docs`.
-4. Start Module 6's remaining work: admin login rate limiting, then Module 7.
+4. Start Module 7: wire the table token into the ordering routes.
 
 ## Session log
 - **2026-12-05 (session 1):** Environment set up, accounts verified, repository created and pushed. Modules 1 and 2 completed. Module 3 started with the billing calculation.
@@ -183,6 +184,7 @@ Module 6: rate limiting for admin login. Then Module 7: wire the table token int
 - **2026-12-08 (session 3):** Webhook verified end to end. A signed `SUCCESS` event completed the payment and closed the session. Fixed the foreign-key import error with a central model import. Module 5 duplicate and forged-signature checks passed. Module 6 started: admin and kitchen login with Argon2 and JWT, kitchen token checks on the WebSocket and status routes, ownership check before status changes. Authenticated WebSocket verified live.
 - **2026-12-12 (session 4):** Review fixes. Table PIN now stored as a hash (`pin_hash`, Argon2) instead of plain text. Cashfree failures return 502 instead of 500, without gateway text. `requirements.txt` re-saved as UTF-8 for Render. Fixes merged to `main` through pull request #1.
 - **2026-12-12 (session 4, continued):** Table PIN gate built and tested: five wrong PINs lock a table for 15 minutes, and a correct PIN returns a 3-hour table token. 20 tests pass, including the Neon concurrency test.
+- **2026-12-12 (session 4, evening):** Admin login lockout built and tested: five wrong passwords lock the owner account for 15 minutes. 25 tests pass.
 
 **Neon SQL already run** (for reference):
 ```sql
@@ -190,4 +192,6 @@ ALTER TABLE restaurant_tables RENAME COLUMN pin TO pin_hash;
 ALTER TABLE restaurant_tables ALTER COLUMN pin_hash TYPE VARCHAR(255);
 ALTER TABLE restaurant_tables ADD COLUMN failed_pin_attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE restaurant_tables ADD COLUMN locked_until TIMESTAMPTZ;
+ALTER TABLE restaurants ADD COLUMN failed_login_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE restaurants ADD COLUMN login_locked_until TIMESTAMPTZ;
 ```

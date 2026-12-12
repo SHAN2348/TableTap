@@ -13,3 +13,8 @@ class Restaurant(Base):
     # Shared login for kitchen staff. Separate from the owner's password.
     kitchen_password_hash = Column(String(255))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+        # Wrong owner-login attempts since the last success or lock.
+    failed_login_attempts = Column(Integer, nullable=False, default=0)
+    # While this time is in the future, owner login is refused, even with the right password.
+    login_locked_until = Column(DateTime(timezone=True), nullable=True)
