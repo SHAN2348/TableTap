@@ -6,6 +6,7 @@ from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.restaurant_table import RestaurantTable
 from app.models.table_session import TableSession
+from app.core.security import hash_table_pin
 from app.services.orders import place_order
 # Load every model so SQLAlchemy can resolve all foreign keys.
 from app.models.restaurant import Restaurant  # noqa: F401
@@ -22,7 +23,7 @@ def make_fresh_session():
             restaurant_id=1,
             table_number=f"TEST-{token[:8]}",
             qr_token=token,
-            pin="0000",
+            pin_hash=hash_table_pin("0000"),
             status="occupied",
         )
         db.add(table)

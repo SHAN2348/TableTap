@@ -12,5 +12,6 @@ class RestaurantTable(Base):
     restaurant_id = Column(Integer, ForeignKey("restaurants.id"), nullable=False, index=True)
     table_number = Column(String(20), nullable=False)
     qr_token = Column(String(64), unique=True, nullable=False)
-    pin = Column(String(4), nullable=False)
+    # The table PIN is stored hashed, never in plain text. See hash_table_pin in app/core/security.py.
+    pin_hash = Column(String(255), nullable=False)
     status = Column(String(20), nullable=False, default="available")

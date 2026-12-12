@@ -22,6 +22,19 @@ def verify_password(plain: str, hashed: str) -> bool:
     return password_hasher.verify(plain, hashed)
 
 
+def hash_table_pin(pin: str) -> str:
+    """Hash a table PIN the same way as a password, so a database leak doesn't reveal it."""
+    return password_hasher.hash(pin)
+
+
+def verify_table_pin(pin: str, hashed: str) -> bool:
+    """Check a table PIN against its stored hash. A malformed hash counts as a failed check."""
+    try:
+        return password_hasher.verify(pin, hashed)
+    except Exception:
+        return False
+
+
 def create_admin_token(restaurant_id: int) -> str:
     """Issue a signed token that expires. The role claim stops it working anywhere else."""
     now = datetime.now(timezone.utc)

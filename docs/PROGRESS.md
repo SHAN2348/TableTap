@@ -181,3 +181,10 @@ Module 6: table PIN gate and rate limiting.
 - **2026-12-06 (session 2):** Module 3 completed, including the running bill and concurrency test. Module 4 backend completed: WebSocket kitchen channel, status updates, catch-up sync. Module 5 started: Razorpay blocked by the PAN requirement, switched to Cashfree sandbox. Webhook signature logic tested. Online payment created in the Cashfree sandbox.
 - **2026-12-07 (session 2, continued):** Guards added so orders and a second payment are blocked while a payment is pending. Payment route and live sandbox order confirmed. Gateway keys fixed after a 401. Webhook route written.
 - **2026-12-08 (session 3):** Webhook verified end to end. A signed `SUCCESS` event completed the payment and closed the session. Fixed the foreign-key import error with a central model import. Module 5 duplicate and forged-signature checks passed. Module 6 started: admin and kitchen login with Argon2 and JWT, kitchen token checks on the WebSocket and status routes, ownership check before status changes. Authenticated WebSocket verified live.
+- **2026-12-12 (session 4):** Review fixes. Table PIN now stored as a hash (`pin_hash`, Argon2) instead of plain text. Cashfree failures return 502 instead of 500, without gateway text. `requirements.txt` re-saved as UTF-8 for Render. Still open: rate limits on PIN and admin login, and the Neon migration below.
+
+**Neon SQL to run before deploying the PIN change** (renames the column and keeps existing rows):
+```sql
+ALTER TABLE restaurant_tables RENAME COLUMN pin TO pin_hash;
+ALTER TABLE restaurant_tables ALTER COLUMN pin_hash TYPE VARCHAR(255);
+```
