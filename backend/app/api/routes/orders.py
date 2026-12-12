@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.core.table_auth import require_table_session
 from app.db.database import get_db
 from app.models.table_session import TableSession
 from app.realtime.manager import manager
@@ -13,7 +14,12 @@ router = APIRouter(prefix="/sessions", tags=["orders"])
 
 
 @router.post("/{session_id}/orders", status_code=201)
-async def create_order(session_id: int, payload: OrderCreate, db: Session = Depends(get_db)):
+async def create_order(
+    session_id: int,
+    payload: OrderCreate,
+    db: Session = Depends(get_db),
+    _: int = Depends(require_table_session),
+):
     items = [(item.menu_item_id, item.quantity) for item in payload.items]
     try:
         # place_order does blocking database work, so it runs in a thread.
@@ -46,7 +52,11 @@ async def create_order(session_id: int, payload: OrderCreate, db: Session = Depe
 
 
 @router.get("/{session_id}/bill")
-def get_bill(session_id: int, db: Session = Depends(get_db)):
+def get_bill(
+    session_id: int,
+    db: Session = Depends(get_db),
+    _: int = Depends(require_table_session),
+):
     try:
         return get_session_bill(db, session_id)
     except OrderError as exc:

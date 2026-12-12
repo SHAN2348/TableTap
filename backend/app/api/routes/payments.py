@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.core.table_auth import require_table_session
 from app.db.database import get_db
 from app.services import payments as payment_service
 from app.services.orders import OrderError
@@ -21,6 +22,7 @@ async def create_online_payment(
     session_id: int,
     payload: OnlinePaymentRequest,
     db: Session = Depends(get_db),
+    _: int = Depends(require_table_session),
 ):
     try:
         # The service does blocking database and network work, so run it in a thread.

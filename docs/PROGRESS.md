@@ -1,6 +1,6 @@
 # TableTap: Progress Log
 
-Last updated: 2026-12-12 (session 4, evening)
+Last updated: 2026-12-12 (session 4, late evening)
 
 ---
 
@@ -113,9 +113,16 @@ Last updated: 2026-12-12 (session 4, evening)
 - [x] Verified: 25 tests pass (`pytest -v`), including the Neon concurrency test and five new admin login tests
 - [ ] Check the owner routes are protected by an admin token before the owner dashboard is built (Module 10). `app/core/auth_deps.py` is unused until then
 
+### Module 7: Customer ordering backend (complete, 2026-12-12)
+- [x] `app/services/table_session.py`: `get_or_open_session` opens the table's bill on the first correct PIN, or joins the open one. The table row is locked, so two unlocks at once can't open two bills. A table waiting for cash payment refuses new unlocks (409)
+- [x] `app/core/table_auth.py`: `require_table_session` checks the table token belongs to the table that owns the session (401 without a valid token, 404 for an unknown session, 403 for another table's token)
+- [x] `POST /api/tables/unlock` returns `session_id` along with the table token
+- [x] Order and bill routes (`/api/sessions/{id}/orders`, `/api/sessions/{id}/bill`) and the online payment route require the table token
+- [x] Verified: 30 tests pass (`pytest -v`). The two warnings are library deprecation notices, not our code
+
 ## In progress
 
-Module 7: wire the table token into the ordering routes, then build the customer app.
+Module 7: the customer app (frontend). The backend part is done.
 
 ## Remaining
 
@@ -123,7 +130,7 @@ Module 7: wire the table token into the ordering routes, then build the customer
 |---|---|---|
 | 5 (checks) | 2 | Real Cashfree webhook once a public address exists (ngrok or deployment) |
 | 6 (remaining) | 2 | Owner route protection (Module 10) |
-| 7 | 3 | Customer app: QR menu, PIN gate, bilingual switcher |
+| 7 (frontend) | 3 | Customer app: QR menu, PIN gate, bilingual switcher |
 | 8 | 3 | Cart, order tracker, service buttons, checkout (Cashfree checkout in the browser) |
 | 9 | 4 | Kitchen display with sound alerts, status buttons, browser reconnect loop calling the catch-up endpoint |
 | 10 | 4 | Owner dashboard: floor map, QR generator, menu manager, analytics, staff cancel for stuck payments |
@@ -144,6 +151,7 @@ Module 7: wire the table token into the ordering routes, then build the customer
 - [ ] Known limit: the WebSocket manager keeps connections in memory, so it works on one server process only
 - [ ] Known limit: the WebSocket token sits in the URL, so it can appear in server logs. Keep kitchen tokens short-lived (12 hours) and never log URLs in production
 - [x] Confirmed the Module 3 to Module 6 commits are on GitHub `main`
+- [ ] Session close for cash payments: staff marks the bill paid and closes the table (owner dashboard, Module 10). Online payments close the session through the webhook
 
 ## Notes from this session
 - Files created with `code <path>` from the wrong folder land in the root `app\`. Run `code` from inside `backend` for backend files.
@@ -175,7 +183,7 @@ Module 7: wire the table token into the ordering routes, then build the customer
    uvicorn app.main:app --reload
    ```
    Then open `http://127.0.0.1:8000/docs`.
-4. Start Module 7: wire the table token into the ordering routes.
+4. Start Module 7's customer app (frontend).
 
 ## Session log
 - **2026-12-05 (session 1):** Environment set up, accounts verified, repository created and pushed. Modules 1 and 2 completed. Module 3 started with the billing calculation.
@@ -185,6 +193,7 @@ Module 7: wire the table token into the ordering routes, then build the customer
 - **2026-12-12 (session 4):** Review fixes. Table PIN now stored as a hash (`pin_hash`, Argon2) instead of plain text. Cashfree failures return 502 instead of 500, without gateway text. `requirements.txt` re-saved as UTF-8 for Render. Fixes merged to `main` through pull request #1.
 - **2026-12-12 (session 4, continued):** Table PIN gate built and tested: five wrong PINs lock a table for 15 minutes, and a correct PIN returns a 3-hour table token. 20 tests pass, including the Neon concurrency test.
 - **2026-12-12 (session 4, evening):** Admin login lockout built and tested: five wrong passwords lock the owner account for 15 minutes. 25 tests pass.
+- **2026-12-12 (session 4, late evening):** Module 7 backend built and tested: unlock opens or joins the table's bill, and ordering and payment routes require the table token. 30 tests pass.
 
 **Neon SQL already run** (for reference):
 ```sql

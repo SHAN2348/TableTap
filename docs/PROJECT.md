@@ -4,6 +4,8 @@
 
 Working name was DineQR. Renamed to TableTap on 2026-12-05.
 
+Last updated: 2026-12-12 (session 4).
+
 ---
 
 ## 1. Problem
@@ -110,9 +112,9 @@ PostgreSQL, built around 8 core tables. Every table links to a `restaurant_id`.
 | 2 | 2 | Menu API and health check (done) |
 | 3 | 2 | Ordering, running bill, row locking, add-on logic, tests (done) |
 | 4 | 2 | Live kitchen channel, status updates, catch-up sync. Backend done. Browser reconnect loop in Module 9 |
-| 5 | 2 | Payments with Cashfree sandbox: order creation, idempotent webhook verification (in progress) |
-| 6 | 2 | Table PIN gate with rate limiting and session token. Admin login with hashed passwords and JWT. Authentication for kitchen socket and status endpoints |
-| 7 | 3 | Customer app: QR menu, PIN gate, bilingual switcher |
+| 5 | 2 | Payments with Cashfree sandbox: order creation, idempotent webhook verification (complete except two checks: the real webhook signing key, and an expiry or cancel path for stuck payments) |
+| 6 | 2 | Table PIN gate with lockout and table token (done). Admin login with hashed passwords, JWT, and lockout (done). Kitchen socket and status endpoints require a token (done). Owner route protection moves to Module 10 |
+| 7 | 3 | Backend: open a table session on unlock, require the table token on ordering and payment routes. Then the customer app: QR menu, PIN gate, bilingual switcher |
 | 8 | 3 | Cart, order tracker, service buttons, checkout (Cashfree checkout in the browser) |
 | 9 | 4 | Kitchen display with sound alerts, status buttons, browser reconnect loop calling the catch-up endpoint |
 | 10 | 4 | Owner dashboard: floor map, QR generator, menu manager, analytics |
@@ -133,8 +135,8 @@ PostgreSQL, built around 8 core tables. Every table links to a `restaurant_id`.
 8. **Concurrent orders are locked.** The session row is locked inside a transaction while items are added or a payment starts.
 9. **Session states are enforced.** Allowed moves: `active` to `cash_pending` to `closed`, and `active` to `closed` for online payments.
 10. **Kitchen statuses move one way.** Pending to Preparing to Served. Served orders can't go back.
-11. **The table PIN is rate-limited.** After a correct PIN, a signed session token is issued.
-12. **Admin passwords are hashed** (bcrypt or argon2). Admin login uses short-lived JWTs.
+11. **The table PIN locks after five wrong attempts for 15 minutes.** After a correct PIN, a signed table token (3 hours) is issued.
+12. **Admin passwords are hashed** (Argon2, via pwdlib). Admin login uses short-lived JWTs and locks after five wrong passwords.
 13. **Live updates recover from disconnects.** The kitchen screen reconnects and fetches missed orders.
 14. **Tests cover money and webhooks** before deployment.
 15. **Secrets stay in `.env`,** which Git ignores. Keys are never pasted into chat or committed.
@@ -150,10 +152,10 @@ PostgreSQL, built around 8 core tables. Every table links to a `restaurant_id`.
 | Verified webhook signature and replay window | Blocks forged or replayed payment events | Module 5 (signature logic done and tested) |
 | Idempotent webhook handling | Gateways retry deliveries | Module 5 |
 | Row lock on session during add-ons and payment start | Two phones acting at once could corrupt the bill | Module 3 (done) and Module 5 |
-| Rate-limited PIN with session token | A 4-digit PIN has only 10,000 values | Module 6 |
+| Rate-limited PIN with table token | A 4-digit PIN has only 10,000 values | Module 6 (done) |
 | Explicit session state transitions | Prevents invalid jumps, such as closing an unpaid bill | Module 3 (done) |
 | Kitchen status moves one way | Prevents a finished order being reopened | Module 4 (done) |
-| Hashed admin passwords and JWT | Protects owner accounts | Module 6 |
+| Hashed admin passwords and JWT | Protects owner accounts | Module 6 (done) |
 | Auto-reconnect and missed-order sync | Free hosting sleeps and drops connections | Module 4 (backend done), Module 9 (browser) |
 | Automated tests | Catches money and security bugs before deployment | Ongoing, from Module 3 |
 | Real-restaurant hosting budget | Free hosts sleep. A live restaurant needs a small paid plan | Note for later |
@@ -166,8 +168,8 @@ PostgreSQL, built around 8 core tables. Every table links to a `restaurant_id`.
 - **Neon** free storage is 0.5 GB. That's ample for a demo.
 - **Cashfree sandbox** uses test credentials and simulated payments. No real money moves. Live payments need account activation with business documents and carry the gateway's transaction fees.
 - **Real-time state lives in memory** on one server process. Several server processes would need a shared channel such as Redis.
-- **The 4-digit PIN** is a convenience barrier, not a security boundary.
-- **The kitchen screen and status endpoints** have no login until Module 6.
+- **The 4-digit PIN** is a convenience barrier, not a security boundary. It locks after five wrong attempts.
+- **The kitchen screen and status endpoints** require a login (done in Module 6). The owner routes have no login until Module 10.
 
 This is a demo and portfolio project, built entirely on free tiers. A restaurant serving real customers every night should budget for a paid hosting plan and an activated live payment account.
 
@@ -206,18 +208,27 @@ tableTap/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                 app creation and router registration
-│   │   ├── core/                   config (get_required), security (Module 6)
+│   │   ├── core/
+│   │   │   ├── config.py           get_required: settings that fail clearly when missing
+│   │   │   ├── security.py         Argon2 hashing; admin, kitchen, and table JWT tokens
+│   │   │   ├── kitchen_auth.py     kitchen token checks for HTTP routes and the WebSocket
+│   │   │   ├── table_auth.py       table token check for ordering routes (Module 7)
+│   │   │   └── auth_deps.py        unused for now; reserved for owner routes (Module 10)
 │   │   ├── db/                     database.py: engine, sessions, Base; init_db.py
 │   │   ├── models/                 one file per table (8 files)
-│   │   ├── schemas/                request shapes (order, status)
-│   │   ├── api/routes/             menu.py, orders.py, kitchen.py, payments and webhooks (Module 5)
-│   │   ├── services/               billing, orders, bill, kitchen, webhook_signature, cashfree, payments
+│   │   ├── schemas/                order.py (order and status), table.py (PIN unlock)
+│   │   ├── api/routes/             auth, kitchen, menu, orders, payments, tables, webhooks
+│   │   ├── services/               billing, bill, orders, kitchen, payments, payment_webhook,
+│   │   │                           cashfree, webhook_signature, table_pin, admin_login,
+│   │   │                           table_session (Module 7)
 │   │   └── realtime/               manager.py (WebSocket connections)
-│   ├── tests/                      test_billing, test_concurrency, test_webhook_signature
+│   ├── scripts/                    send_test_webhook.py (local signed webhook test)
+│   ├── tests/                      test_billing, test_concurrency, test_webhook_signature,
+│   │                               test_table_pin, test_admin_login, test_customer_access (Module 7)
 │   ├── pytest.ini
 │   ├── requirements.txt
 │   └── .env                        secrets, never committed
-├── frontend/
+├── frontend/                       not started (customer app begins in Module 7)
 │   └── src/
 │       ├── api.js
 │       ├── components/
