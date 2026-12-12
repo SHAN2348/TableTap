@@ -9,6 +9,7 @@ from app.realtime.manager import manager
 from app.schemas.order import OrderCreate
 from app.services.bill import get_session_bill
 from app.services.orders import OrderError, place_order
+from app.services.session_orders import list_session_orders
 
 router = APIRouter(prefix="/sessions", tags=["orders"])
 
@@ -49,6 +50,16 @@ async def create_order(
         "is_add_on": order.is_add_on,
         "kitchen_status": order.kitchen_status,
     }
+
+
+@router.get("/{session_id}/orders")
+def my_orders(
+    session_id: int,
+    db: Session = Depends(get_db),
+    _: int = Depends(require_table_session),
+):
+    """The order tracker: every order on this bill and where it is in the kitchen."""
+    return list_session_orders(db, session_id)
 
 
 @router.get("/{session_id}/bill")

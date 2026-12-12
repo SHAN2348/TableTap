@@ -39,3 +39,34 @@ export function getMyTable(tableToken) {
 export function getMenu(restaurantId) {
   return request(`/menu/${restaurantId}`)
 }
+
+function authed(token) {
+  return { Authorization: `Bearer ${token}` }
+}
+
+export function placeOrder(token, sessionId, items) {
+  return request(`/sessions/${sessionId}/orders`, {
+    method: 'POST',
+    headers: authed(token),
+    body: JSON.stringify({ items }),
+  })
+}
+
+export function getMyOrders(token, sessionId) {
+  return request(`/sessions/${sessionId}/orders`, { headers: authed(token) })
+}
+
+export function requestService(token, sessionId, requestType) {
+  return request(`/sessions/${sessionId}/service-requests`, {
+    method: 'POST',
+    headers: authed(token),
+    body: JSON.stringify({ request_type: requestType }),
+  })
+}
+
+export function startOnlinePayment(token, sessionId) {
+  return request(`/sessions/${sessionId}/payments/online`, {
+    method: 'POST',
+    headers: authed(token),
+  })
+}
