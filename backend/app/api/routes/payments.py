@@ -1,3 +1,4 @@
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -32,3 +33,7 @@ async def create_online_payment(
     except OrderError as exc:
         status = 404 if "not found" in str(exc) else 400
         raise HTTPException(status_code=status, detail=str(exc))
+    except httpx.HTTPError:
+        # Cashfree rejected the request or could not be reached. That is a gateway problem (502),
+        # not a bug in our server (500). Don't pass the gateway's error text to the client.
+        raise HTTPException(status_code=502, detail="Payment gateway is unavailable. Please try again.")
