@@ -1,6 +1,6 @@
 # TableTap: Progress Log
 
-Last updated: 2026-12-08 (session 3, evening)
+Last updated: 2026-12-12 (session 4)
 
 ---
 
@@ -90,8 +90,8 @@ Last updated: 2026-12-08 (session 3, evening)
 - [ ] Confirm the real signing key with Cashfree. The local test signs with the client secret, which matches Cashfree's payment docs, but no real Cashfree webhook has arrived yet. Needs a public address (ngrok or deployment)
 - [ ] Pending payments that never get a webhook stay `pending` and block the bill. Add an expiry or staff cancel path (owner dashboard, Module 10)
 
-### Module 6: Security (in progress: kitchen and admin done; table PIN and rate limits remaining)
-- [x] `app/core/security.py`: Argon2 password hashing (`pwdlib`), admin and kitchen JWT creation and decoding (`pyjwt`), each token carries a `role` claim so one role can't open the other's routes
+### Module 6: Security (kitchen, admin, and table PIN done; admin login rate limiting remaining)
+- [x] `app/core/security.py`: Argon2 password hashing (`pwdlib`), admin, kitchen, and table JWT tokens (`pyjwt`). Each token has a `role` claim, so one role can't open another's routes
 - [x] `app/api/routes/auth.py`:
   - `POST /api/auth/admin/login`: owner email and password, returns an admin token (8 hours). Same error for unknown email and wrong password
   - `POST /api/auth/kitchen/login`: restaurant ID and shared kitchen password, returns a kitchen token (12 hours)
@@ -99,29 +99,29 @@ Last updated: 2026-12-08 (session 3, evening)
 - [x] `app/models/restaurant.py`: `kitchen_password_hash` column added to the model
 - [x] `app/core/kitchen_auth.py`: `HTTPBearer` scheme (the Authorize button appears in `/docs`), `require_kitchen_header` for HTTP routes, `check_kitchen_token` for the WebSocket
 - [x] `app/api/routes/kitchen.py`:
-  - The WebSocket requires `?token=`. Invalid tokens are accepted then closed with code 1008
+  - The WebSocket requires `?token=`. Invalid tokens are accepted, then closed with code 1008
   - `GET /api/kitchen/{restaurant_id}/orders` requires a kitchen token for the same restaurant
-  - `PATCH /api/kitchen/orders/{order_id}/status` requires a kitchen token, and checks that the order belongs to the token's restaurant before changing anything (403 otherwise)
-- [x] Verified:
-  - Admin login and kitchen login return tokens
-  - Status change without a token returns 401 when logged out; with a valid token it returns 200
-  - Authenticated WebSocket stays connected and receives `status_changed` events
-  - Unauthenticated WebSocket closes with 1008
-- [ ] Check the admin route is protected by a token before the owner dashboard is built (Module 10)
-- [ ] Table PIN gate: 4-digit PIN check that issues a short-lived table token (`role: "table"`), so customers don't re-enter the PIN on each request
-- [ ] Rate limiting: PIN attempts and admin login attempts. Lock after repeated failures for a time window
-- [ ] Commit the kitchen security work if not yet pushed
+  - `PATCH /api/kitchen/orders/{order_id}/status` requires a kitchen token and checks the order belongs to that restaurant before changing anything (403 otherwise)
+- [x] Table PIN hashed (`pin_hash`, Argon2). Plain PIN is no longer stored
+- [x] Table PIN gate: `POST /api/tables/unlock` (`app/services/table_pin.py`, `app/api/routes/tables.py`)
+  - Correct PIN returns a table token (`role: "table"`, 3 hours)
+  - Five wrong PINs lock the table for 15 minutes; the correct PIN is refused during the lock (429 with `Retry-After`)
+  - Counter and lock stored on the table row, checked under a row lock
+- [x] Verified: admin and kitchen login return tokens; status change returns 401 without a token and 200 with one; authenticated WebSocket receives `status_changed`; unauthenticated WebSocket closes with 1008
+- [x] Verified: 20 tests pass (`pytest -v`), including the Neon concurrency test
+- [ ] Rate limiting on admin login (same pattern as the table lock, on the restaurant row)
+- [ ] Check the owner routes are protected by an admin token before the owner dashboard is built (Module 10). `app/core/auth_deps.py` is unused until then
 
 ## In progress
 
-Module 6: table PIN gate and rate limiting.
+Module 6: rate limiting for admin login. Then Module 7: wire the table token into the ordering routes.
 
 ## Remaining
 
 | Module | Phase | Work |
 |---|---|---|
 | 5 (checks) | 2 | Real Cashfree webhook once a public address exists (ngrok or deployment) |
-| 6 (remaining) | 2 | Table PIN gate with rate limiting and table token; rate limiting on admin login |
+| 6 (remaining) | 2 | Rate limiting on admin login; owner route protection (Module 10) |
 | 7 | 3 | Customer app: QR menu, PIN gate, bilingual switcher |
 | 8 | 3 | Cart, order tracker, service buttons, checkout (Cashfree checkout in the browser) |
 | 9 | 4 | Kitchen display with sound alerts, status buttons, browser reconnect loop calling the catch-up endpoint |
@@ -139,10 +139,10 @@ Module 6: table PIN gate and rate limiting.
 - [ ] Shared `tests/conftest.py` that imports every model once for the test suite
 - [ ] Alembic for schema changes. The `kitchen_password_hash` column was added with a manual `ALTER TABLE`, and `create_all` won't add columns to existing tables. Set up Alembic before deployment
 - [ ] Refinement: the status route and payment route pick 404 or 400 by matching the error text. Replace with separate exception classes when the services grow
-- [ ] Refinement: the payment route returns a raw 500 when Cashfree rejects the call (for example, 401). Catch `httpx.HTTPStatusError` and return a clear `502` with a message
+- [x] Refinement: the payment route returns a raw 500 when Cashfree rejects the call (now a clear 502)
 - [ ] Known limit: the WebSocket manager keeps connections in memory, so it works on one server process only
 - [ ] Known limit: the WebSocket token sits in the URL, so it can appear in server logs. Keep kitchen tokens short-lived (12 hours) and never log URLs in production
-- [ ] Confirm the Module 3 to Module 6 commits are pushed: run `git log --oneline` and `git status`
+- [x] Confirmed the Module 3 to Module 6 commits are on GitHub `main`
 
 ## Notes from this session
 - Files created with `code <path>` from the wrong folder land in the root `app\`. Run `code` from inside `backend` for backend files.
@@ -174,17 +174,20 @@ Module 6: table PIN gate and rate limiting.
    uvicorn app.main:app --reload
    ```
    Then open `http://127.0.0.1:8000/docs`.
-4. Start Module 6's remaining work: the table PIN gate in `app\services\table_pin.py`.
+4. Start Module 6's remaining work: admin login rate limiting, then Module 7.
 
 ## Session log
 - **2026-12-05 (session 1):** Environment set up, accounts verified, repository created and pushed. Modules 1 and 2 completed. Module 3 started with the billing calculation.
 - **2026-12-06 (session 2):** Module 3 completed, including the running bill and concurrency test. Module 4 backend completed: WebSocket kitchen channel, status updates, catch-up sync. Module 5 started: Razorpay blocked by the PAN requirement, switched to Cashfree sandbox. Webhook signature logic tested. Online payment created in the Cashfree sandbox.
 - **2026-12-07 (session 2, continued):** Guards added so orders and a second payment are blocked while a payment is pending. Payment route and live sandbox order confirmed. Gateway keys fixed after a 401. Webhook route written.
 - **2026-12-08 (session 3):** Webhook verified end to end. A signed `SUCCESS` event completed the payment and closed the session. Fixed the foreign-key import error with a central model import. Module 5 duplicate and forged-signature checks passed. Module 6 started: admin and kitchen login with Argon2 and JWT, kitchen token checks on the WebSocket and status routes, ownership check before status changes. Authenticated WebSocket verified live.
-- **2026-12-12 (session 4):** Review fixes. Table PIN now stored as a hash (`pin_hash`, Argon2) instead of plain text. Cashfree failures return 502 instead of 500, without gateway text. `requirements.txt` re-saved as UTF-8 for Render. Still open: rate limits on PIN and admin login, and the Neon migration below.
+- **2026-12-12 (session 4):** Review fixes. Table PIN now stored as a hash (`pin_hash`, Argon2) instead of plain text. Cashfree failures return 502 instead of 500, without gateway text. `requirements.txt` re-saved as UTF-8 for Render. Fixes merged to `main` through pull request #1.
+- **2026-12-12 (session 4, continued):** Table PIN gate built and tested: five wrong PINs lock a table for 15 minutes, and a correct PIN returns a 3-hour table token. 20 tests pass, including the Neon concurrency test.
 
-**Neon SQL to run before deploying the PIN change** (renames the column and keeps existing rows):
+**Neon SQL already run** (for reference):
 ```sql
 ALTER TABLE restaurant_tables RENAME COLUMN pin TO pin_hash;
 ALTER TABLE restaurant_tables ALTER COLUMN pin_hash TYPE VARCHAR(255);
+ALTER TABLE restaurant_tables ADD COLUMN failed_pin_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE restaurant_tables ADD COLUMN locked_until TIMESTAMPTZ;
 ```

@@ -91,3 +91,19 @@ def create_kitchen_token(restaurant_id: int) -> str:
 def decode_kitchen_token(token: str) -> int | None:
     """Return the restaurant id for a valid kitchen token, otherwise None."""
     return _decode_token(token, "kitchen")
+
+
+
+# Table tokens: a customer's short-lived ticket to order at one table.
+# The "sub" claim here holds the table id, not a restaurant id.
+TABLE_TOKEN_MINUTES = 60 * 3  # covers a typical meal
+
+
+def create_table_token(table_id: int) -> str:
+    """Issue a table token after a correct PIN. It opens only the ordering routes for that table."""
+    return _create_token(table_id, "table", TABLE_TOKEN_MINUTES)
+
+
+def decode_table_token(token: str) -> int | None:
+    """Return the table id for a valid table token, otherwise None."""
+    return _decode_token(token, "table")

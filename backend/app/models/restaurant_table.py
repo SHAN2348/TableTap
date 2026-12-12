@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, DateTime, Integer, String, ForeignKey, UniqueConstraint
 from app.db.database import Base
 
 
@@ -15,3 +15,7 @@ class RestaurantTable(Base):
     # The table PIN is stored hashed, never in plain text. See hash_table_pin in app/core/security.py.
     pin_hash = Column(String(255), nullable=False)
     status = Column(String(20), nullable=False, default="available")
+    # Wrong PIN attempts since the last success or lock. Reset when the table locks.
+    failed_pin_attempts = Column(Integer, nullable=False, default=0)
+    # While this time is in the future, the table refuses every PIN, even a correct one.
+    locked_until = Column(DateTime(timezone=True), nullable=True)
