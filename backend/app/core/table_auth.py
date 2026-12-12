@@ -10,18 +10,24 @@ from app.models.table_session import TableSession
 table_bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def require_table_session(
-    session_id: int,
+def require_table_token(
     credentials: HTTPAuthorizationCredentials | None = Depends(table_bearer_scheme),
-    db: Session = Depends(get_db),
 ) -> int:
-    """For ordering and payment routes. The table token must belong to the table that owns this session."""
+    """For routes that need a valid table token, but not a particular session. Returns the table id."""
     if credentials is None:
         raise HTTPException(status_code=401, detail="Table login required.")
     table_id = decode_table_token(credentials.credentials)
     if table_id is None:
         raise HTTPException(status_code=401, detail="Table login required.")
+    return table_id
 
+
+def require_table_session(
+    session_id: int,
+    table_id: int = Depends(require_table_token),
+    db: Session = Depends(get_db),
+) -> int:
+    """For ordering and payment routes. The table token must belong to the table that owns this session."""
     owner_table_id = db.query(TableSession.table_id).filter(TableSession.id == session_id).scalar()
     if owner_table_id is None:
         raise HTTPException(status_code=404, detail="Session not found.")

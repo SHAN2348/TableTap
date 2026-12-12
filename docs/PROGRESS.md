@@ -1,6 +1,6 @@
 # TableTap: Progress Log
 
-Last updated: 2026-12-12 (session 4, late evening)
+Last updated: 2026-12-12 (session 4, end of day)
 
 ---
 
@@ -113,16 +113,28 @@ Last updated: 2026-12-12 (session 4, late evening)
 - [x] Verified: 25 tests pass (`pytest -v`), including the Neon concurrency test and five new admin login tests
 - [ ] Check the owner routes are protected by an admin token before the owner dashboard is built (Module 10). `app/core/auth_deps.py` is unused until then
 
-### Module 7: Customer ordering backend (complete, 2026-12-12)
+### Module 7: Customer app (backend complete; PIN screen and menu page built, cart in Module 8)
 - [x] `app/services/table_session.py`: `get_or_open_session` opens the table's bill on the first correct PIN, or joins the open one. The table row is locked, so two unlocks at once can't open two bills. A table waiting for cash payment refuses new unlocks (409)
 - [x] `app/core/table_auth.py`: `require_table_session` checks the table token belongs to the table that owns the session (401 without a valid token, 404 for an unknown session, 403 for another table's token)
 - [x] `POST /api/tables/unlock` returns `session_id` along with the table token
 - [x] Order and bill routes (`/api/sessions/{id}/orders`, `/api/sessions/{id}/bill`) and the online payment route require the table token
-- [x] Verified: 30 tests pass (`pytest -v`). The two warnings are library deprecation notices, not our code
+- [x] `GET /api/tables/me` (table token): returns the table number, restaurant id, and the open session id
+- [x] `app/core/table_auth.py`: `require_table_token` (token only) and `require_table_session` (token plus the session's own table)
+- [x] CORS enabled for `http://localhost:5173`. Add the Vercel address in Module 11
+- [x] Verified: 30 tests passed before `/me` was added. With `/me`, expect 31; confirm with `pytest -v`
+- [x] Frontend set up in `frontend\`: React with Vite, Tailwind v4, `.env` with `VITE_API_URL`
+- [x] Design direction chosen: warm paper background, ink text, chili red accent, herb green for Veg, saffron for Bestseller. Fraunces for headings, Manrope for body text (`src/index.css`)
+- [x] Four images generated with Gemini and saved in `frontend\public\images\` (paper texture, menu header, welcome, empty plate)
+- [x] PIN screen at `/t/:qrToken` (`src/pages/PinGate.jsx`): unlocks the table and stores the table token in sessionStorage (this tab only)
+- [x] Menu page at `/menu` (`src/pages/Menu.jsx`): category tabs, Veg / Non-veg filter, Bestseller badge, English / Local toggle, prices in rupees from paise
+- [x] Verified: PIN `1234` unlocked table T1 in the browser, and the menu route loaded
+- [ ] Verify the menu page in the browser: categories, filters, badges, and the toggle
+- [ ] Local language: one local name per dish for now. Telugu and Hindi need separate fields later (decide before the owner dashboard)
+- [ ] Cart, add-to-order, order tracker, service buttons (Module 8)
 
 ## In progress
 
-Module 7: the customer app (frontend). The backend part is done.
+Module 7: verify the menu page in the browser, then Module 8 (cart and checkout).
 
 ## Remaining
 
@@ -130,7 +142,7 @@ Module 7: the customer app (frontend). The backend part is done.
 |---|---|---|
 | 5 (checks) | 2 | Real Cashfree webhook once a public address exists (ngrok or deployment) |
 | 6 (remaining) | 2 | Owner route protection (Module 10) |
-| 7 (frontend) | 3 | Customer app: QR menu, PIN gate, bilingual switcher |
+| 7 (frontend) | 3 | Customer app: PIN screen and menu done; verify in browser. Cart and tracker in Module 8 |
 | 8 | 3 | Cart, order tracker, service buttons, checkout (Cashfree checkout in the browser) |
 | 9 | 4 | Kitchen display with sound alerts, status buttons, browser reconnect loop calling the catch-up endpoint |
 | 10 | 4 | Owner dashboard: floor map, QR generator, menu manager, analytics, staff cancel for stuck payments |
@@ -142,6 +154,10 @@ Module 7: the customer app (frontend). The backend part is done.
 
 ## Open items
 - [ ] Seed script before deployment, so the sample menu isn't lost when the database is recreated
+- [ ] Test table PIN is `1234` (restaurant 1, table T1). Change it or clear the test data before deployment
+- [ ] Module 11 fixes, agreed: (1) lock the kitchen login after five wrong passwords, like the admin login; (2) when Cashfree times out, leave the payment pending instead of marking it failed
+- [ ] Module 11: add the Vercel address to CORS, and move the table PIN and test data out of the demo
+- [ ] Minor, after Module 11: timing leak on admin and kitchen login for unknown emails; delete the unused `auth_deps.py`; move the duplicated `_as_utc` helper to one place
 - [ ] Clear development test data in Neon before deployment: restaurant 1, table T1 (token `test-token-t1`), the test sessions, orders, and payments
 - [ ] Test data: session 1 is `closed`. Start a new session before testing orders again
 - [ ] Shared `tests/conftest.py` that imports every model once for the test suite
@@ -183,7 +199,7 @@ Module 7: the customer app (frontend). The backend part is done.
    uvicorn app.main:app --reload
    ```
    Then open `http://127.0.0.1:8000/docs`.
-4. Start Module 7's customer app (frontend).
+4. Verify the menu page in the browser, then start Module 8 (cart and checkout).
 
 ## Session log
 - **2026-12-05 (session 1):** Environment set up, accounts verified, repository created and pushed. Modules 1 and 2 completed. Module 3 started with the billing calculation.
@@ -204,3 +220,4 @@ ALTER TABLE restaurant_tables ADD COLUMN locked_until TIMESTAMPTZ;
 ALTER TABLE restaurants ADD COLUMN failed_login_attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE restaurants ADD COLUMN login_locked_until TIMESTAMPTZ;
 ```
+- **2026-12-12 (session 4, end of day):** Table info endpoint (`/api/tables/me`) added. Frontend set up with React, Vite, and Tailwind. Warm paper design direction and four Gemini images in place. PIN screen works end to end (table T1, PIN 1234). Menu page built with categories, Veg / Non-veg filter, Bestseller badge, and English / Local toggle. Local language kept to one name for now. Module 11 fixes agreed.

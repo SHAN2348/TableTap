@@ -84,3 +84,14 @@ def test_a_token_for_another_table_is_refused(db, client):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 403
+
+
+def test_me_returns_table_and_open_session(db, client):
+    session_id = table_session_service.get_or_open_session(db, 1)
+    token = create_table_token(1)
+    response = client.get("/api/tables/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["table_number"] == "T1"
+    assert body["restaurant_id"] == 1
+    assert body["session_id"] == session_id
