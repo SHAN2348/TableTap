@@ -113,11 +113,13 @@ export default function KitchenScreen() {
     }
 
     connect()
-    sync()
+    // Load once, even if the socket never opens. The timer keeps this call out of the effect body.
+    const firstLoad = setTimeout(sync, 0)
     const poll = setInterval(sync, 30000) // safety net in case an event is missed
 
     return () => {
       stopped = true
+      clearTimeout(firstLoad)
       clearTimeout(retryTimer)
       clearInterval(poll)
       if (socket) socket.close()
