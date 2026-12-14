@@ -8,6 +8,7 @@ from app.api.routes import (
     orders,
     owner,
     owner_menu,
+    owner_summary,
     payments,
     service_requests,
     tables,
@@ -35,6 +36,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(tables.router, prefix="/api")
 app.include_router(owner.router, prefix="/api")
 app.include_router(owner_menu.router, prefix="/api")
+app.include_router(owner_summary.router, prefix="/api")
 
 
 @app.get("/health")
