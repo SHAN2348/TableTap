@@ -29,7 +29,7 @@ Last updated: 2026-12-14 (end of session)
 ## Git
 
 - `main` is the source of truth. Each module is a branch, merged through a pull request.
-- Merged: PR #1 (Module 6 review fixes), PR #2 (Module 8), PR #3 (Module 9).
+- Merged: PR #1 (Module 6 review fixes), PR #2 (Module 8), PR #3 (Module 9), PR #4 (kitchen lint fix).
 - Commit messages have no attribution lines.
 
 ## Verified
@@ -88,4 +88,4 @@ Last updated: 2026-12-14 (end of session)
 ## Session log
 
 - 2026-12-12: Module 8 backend and frontend written. Cashfree sandbox payment verified end to end. Closed-bill and duplicate-webhook issues found.
-- 2026-12-14: Module 8 finished and merged (PR #2). Paid bill stays visible; closed bills refuse orders; duplicate webhook returns 200. Module 9 built and merged (PR #3): kitchen login, live board, service requests, reconnect. Next: Module 10.
+- 2026-12-14: Module 8 finished and merged (PR #2). Paid bill stays visible; closed bills refuse orders; duplicate webhook returns 200. Module 9 built and merged (PR #3): kitchen login, live board, service requests, reconnect. PR #4 fixed a kitchen lint warning. Next: Module 10.
