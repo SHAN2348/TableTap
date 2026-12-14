@@ -71,3 +71,39 @@ export function startOnlinePayment(token, sessionId, customerPhone) {
     body: JSON.stringify({ customer_phone: customerPhone }),
   })
 }
+
+export function kitchenLogin(restaurantId, password) {
+  return request('/auth/kitchen/login', {
+    method: 'POST',
+    body: JSON.stringify({ restaurant_id: restaurantId, password }),
+  })
+}
+
+export function kitchenOrders(token, restaurantId, after = 0) {
+  return request(`/kitchen/${restaurantId}/orders?after=${after}`, { headers: authed(token) })
+}
+
+export function kitchenServiceRequests(token, restaurantId) {
+  return request(`/kitchen/${restaurantId}/service-requests`, { headers: authed(token) })
+}
+
+export function setOrderStatus(token, orderId, kitchenStatus) {
+  return request(`/kitchen/orders/${orderId}/status`, {
+    method: 'PATCH',
+    headers: authed(token),
+    body: JSON.stringify({ kitchen_status: kitchenStatus }),
+  })
+}
+
+export function resolveServiceRequest(token, requestId) {
+  return request(`/kitchen/service-requests/${requestId}/resolve`, {
+    method: 'PATCH',
+    headers: authed(token),
+  })
+}
+
+export function kitchenSocketUrl(restaurantId, token) {
+  // Same address as the API, with ws:// instead of http://.
+  const wsBase = API_URL.replace(/^http/, 'ws')
+  return `${wsBase}/kitchen/${restaurantId}/ws?token=${encodeURIComponent(token)}`
+}
