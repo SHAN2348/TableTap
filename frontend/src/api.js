@@ -64,9 +64,10 @@ export function requestService(token, sessionId, requestType) {
   })
 }
 
-export function startOnlinePayment(token, sessionId) {
+export function startOnlinePayment(token, sessionId, customerPhone) {
   return request(`/sessions/${sessionId}/payments/online`, {
     method: 'POST',
     headers: authed(token),
+    body: JSON.stringify({ customer_phone: customerPhone }),
   })
 }
