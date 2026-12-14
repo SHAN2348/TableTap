@@ -36,28 +36,27 @@ function StatusSteps({ status }) {
 
 export default function OrderTracker() {
   const [sessionId, setSessionId] = useState(null)
+  const [sessionStatus, setSessionStatus] = useState(null)
   const [orders, setOrders] = useState([])
   const [error, setError] = useState(() =>
-  loadTableToken() ? '' : 'Scan the QR code on your table to see your orders.'
-)
+    loadTableToken() ? '' : 'Scan the QR code on your table to see your orders.'
+  )
   const [sent, setSent] = useState({})
   const [busyType, setBusyType] = useState('')
 
-  // Check for updates every five seconds. The kitchen screen will push changes live in Module 9.
+  // Check the table and its orders every five seconds. Live updates come in Module 9.
   useEffect(() => {
     const token = loadTableToken()
     if (!token) return
 
-    let session = null
     async function load() {
       try {
-        if (!session) {
-          const info = await getMyTable(token)
-          session = info.session_id
-          setSessionId(info.session_id)
-        }
-        if (session) {
-          setOrders(await getMyOrders(token, session))
+        // Ask for the table every time, so a bill paid on this page updates here.
+        const info = await getMyTable(token)
+        setSessionId(info.session_id)
+        setSessionStatus(info.session_status)
+        if (info.session_id) {
+          setOrders(await getMyOrders(token, info.session_id))
         }
         setError('')
       } catch (err) {
@@ -70,9 +69,11 @@ export default function OrderTracker() {
     return () => clearInterval(timer)
   }, [])
 
+  const billOpen = sessionStatus === 'active'
+
   async function askForService(type) {
     const token = loadTableToken()
-    if (!token || !sessionId) return
+    if (!token || !billOpen || !sessionId) return
     setBusyType(type)
     try {
       await requestService(token, sessionId, type)
@@ -91,6 +92,17 @@ export default function OrderTracker() {
         <h1 className="font-display text-2xl font-semibold">Your orders</h1>
         <Link to="/menu" className="text-sm font-semibold text-chili">Back to menu</Link>
       </div>
+
+      {sessionStatus === 'closed' && (
+        <p className="mt-4 rounded-2xl bg-herb/15 p-4 font-semibold text-herb">
+          Bill paid. Thank you! Scan the table QR code to start a new bill.
+        </p>
+      )}
+      {sessionStatus === 'cash_pending' && (
+        <p className="mt-4 rounded-2xl bg-saffron/30 p-4 font-semibold">
+          Please pay at the counter. A staff member will close your bill.
+        </p>
+      )}
 
       {orders.length === 0 ? (
         <p className="py-10 text-center text-muted">No orders yet.</p>
@@ -112,26 +124,30 @@ export default function OrderTracker() {
         </ul>
       )}
 
-      <section className="mt-8">
-        <h2 className="font-semibold">Need something?</h2>
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          {SERVICES.map((service) => (
-            <button
-              key={service.type}
-              type="button"
-              onClick={() => askForService(service.type)}
-              disabled={busyType !== '' || !sessionId}
-              className={`rounded-xl py-3 text-sm font-semibold disabled:opacity-40 ${
-                sent[service.type] ? 'bg-herb text-paper' : 'border-2 border-ink/20'
-              }`}
-            >
-              {sent[service.type] ? 'Requested ✓' : service.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      {billOpen && (
+        <>
+          <section className="mt-8">
+            <h2 className="font-semibold">Need something?</h2>
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              {SERVICES.map((service) => (
+                <button
+                  key={service.type}
+                  type="button"
+                  onClick={() => askForService(service.type)}
+                  disabled={busyType !== ''}
+                  className={`rounded-xl py-3 text-sm font-semibold disabled:opacity-40 ${
+                    sent[service.type] ? 'bg-herb text-paper' : 'border-2 border-ink/20'
+                  }`}
+                >
+                  {sent[service.type] ? 'Requested ✓' : service.label}
+                </button>
+              ))}
+            </div>
+          </section>
 
-            <PayBill sessionId={sessionId} />
+          <PayBill sessionId={sessionId} />
+        </>
+      )}
 
       {error && <p role="alert" className="mt-4 text-chili">{error}</p>}
     </main>

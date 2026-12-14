@@ -46,19 +46,27 @@ async def unlock_table(payload: TableUnlockRequest, db: Session = Depends(get_db
 
 @router.get("/me")
 def my_table(table_id: int = Depends(require_table_token), db: Session = Depends(get_db)):
-    """What the customer's screen needs: the restaurant, the table, and the open bill, if any."""
+    """What the customer's screen needs: the restaurant, the table, and its latest bill.
+
+    The latest bill may already be closed (paid). Its orders stay visible until the
+    next unlock opens a new bill.
+    """
     table = db.query(RestaurantTable).filter(RestaurantTable.id == table_id).one_or_none()
     if table is None:
         raise HTTPException(status_code=404, detail="Table not found.")
 
-    open_session = (
+    # Ids only go up, and a new bill is opened only after the old one closes,
+    # so the highest id is always the latest bill.
+    latest_session = (
         db.query(TableSession)
-        .filter(TableSession.table_id == table_id, TableSession.status != "closed")
+        .filter(TableSession.table_id == table_id)
+        .order_by(TableSession.id.desc())
         .first()
     )
     return {
         "table_id": table.id,
         "table_number": table.table_number,
         "restaurant_id": table.restaurant_id,
-        "session_id": open_session.id if open_session else None,
+        "session_id": latest_session.id if latest_session else None,
+        "session_status": latest_session.status if latest_session else None,
     }

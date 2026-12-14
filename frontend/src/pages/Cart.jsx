@@ -9,24 +9,34 @@ export default function Cart() {
   const cart = useCart()
   const navigate = useNavigate()
   const [sessionId, setSessionId] = useState(null)
+  const [sessionStatus, setSessionStatus] = useState(null)
   const [error, setError] = useState(() =>
-  loadTableToken() ? '' : 'Scan the QR code on your table to order.'
-)
+    loadTableToken() ? '' : 'Scan the QR code on your table to order.'
+  )
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     const token = loadTableToken()
     if (!token) return
     getMyTable(token)
-      .then((info) => setSessionId(info.session_id))
+      .then((info) => {
+        setSessionId(info.session_id)
+        setSessionStatus(info.session_status)
+      })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Could not load your table.'))
   }, [])
+
+  const billOpen = sessionStatus === 'active'
 
   async function handlePlaceOrder() {
     setError('')
     const token = loadTableToken()
-    if (!token || !sessionId) {
-      setError('No open bill. Scan the QR code again.')
+    if (!token) {
+      setError('Scan the QR code on your table to order.')
+      return
+    }
+    if (!billOpen || !sessionId) {
+      setError('This bill is closed. Scan the table QR code to start a new bill.')
       return
     }
     setBusy(true)
@@ -48,6 +58,12 @@ export default function Cart() {
   return (
     <main className="mx-auto max-w-xl px-4 pb-10 pt-4">
       <h1 className="font-display text-2xl font-semibold">Your order</h1>
+
+      {sessionStatus && !billOpen && (
+        <p className="mt-4 rounded-2xl bg-chili/10 p-4 font-semibold text-chili">
+          This bill is closed. Scan the table QR code to start a new bill.
+        </p>
+      )}
 
       {cart.lines.length === 0 ? (
         <p className="py-10 text-center text-muted">Nothing here yet. Add dishes from the menu.</p>
@@ -102,7 +118,7 @@ export default function Cart() {
         <button
           type="button"
           onClick={handlePlaceOrder}
-          disabled={busy || cart.lines.length === 0 || !sessionId}
+          disabled={busy || cart.lines.length === 0 || (sessionStatus !== null && !billOpen)}
           className="flex-1 rounded-xl bg-chili py-3 font-semibold text-paper disabled:opacity-40"
         >
           {busy ? 'Sending…' : 'Send to kitchen'}

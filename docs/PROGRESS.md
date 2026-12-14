@@ -4,10 +4,10 @@ Last updated: 2026-12-12 (end of session)
 
 ## Resume here (2026-12-13)
 
-1. Confirm the payment-fix commit is pushed to `module-8-cart-tracker`. If not, commit and push it first.
-2. **In progress:** closed-bill handling. Approach approved: `/api/tables/me` returns the latest session with `session_status` (`active`, `cash_pending`, `closed`). Not started yet. Next action: send the backend change, then the frontend change (tracker shows "Bill paid. Thank you."; cart shows "This bill is closed" instead of a silent disabled button; hide the Pay button when the session is not active).
-3. Then fix the duplicate webhook response (return 200 with a "duplicate" outcome, not 500).
-4. Then open the pull request for the branch and merge to `main`.
+1. Done 2026-12-14: the three payment files and this progress file are pushed in commit `8b78610`. Run `git status` locally. It should be clean, except an accidental untracked file named `"ervice requests, and checkout (WIP)•`. Delete that file if it is still there.
+2. Done 2026-12-14 (not yet committed): closed-bill handling. `/api/tables/me` returns the latest session with `session_status`. Tracker shows "Bill paid. Thank you." and hides Pay and service buttons. Cart shows "This bill is closed" and blocks sending. Verified in the browser: paid order stays on the tracker.
+3. Done 2026-12-14 (not yet committed): duplicate webhook returns 200 (`ignored: payment id already used` or `ignored: already final`) instead of 500. 34 tests pass.
+4. Commit and push: `backend/app/api/routes/tables.py`, `backend/app/services/payment_webhook.py`, `frontend/src/pages/OrderTracker.jsx`, `frontend/src/pages/Cart.jsx`, `docs/PROGRESS.md`. Then open the pull request for the branch and merge to `main`.
 
 ## Where we are
 
@@ -24,7 +24,9 @@ Last updated: 2026-12-12 (end of session)
 ## Git
 
 - Branch `module-8-cart-tracker` pushed to GitHub. First commit: `eda429b` ("Module 8: cart, order tracker, service requests, and checkout (WIP)").
-- Next commit (not yet confirmed as committed): payment request fix, phone entry on the pay button, unique test webhook IDs. Files: `backend/app/api/routes/payments.py`, `backend/scripts/send_test_webhook.py`, `frontend/src/api.js`, `frontend/src/components/PayBill.jsx`.
+- Checked on GitHub 2026-12-14 (branch head is still `eda429b`):
+  - On GitHub: `backend/app/api/routes/payments.py` (fixed route), `backend/app/services/cashfree.py` (return_url), lint fixes in `Menu.jsx`, `Cart.jsx`, `OrderTracker.jsx`, `CartContext.jsx`, `useCart.js`, `cartState.js`.
+  - Now on GitHub (commit `8b78610`, pushed 2026-12-14): `backend/scripts/send_test_webhook.py` (unique `TEST-` payment ID), `frontend/src/components/PayBill.jsx` (phone input), `frontend/src/api.js` (`startOnlinePayment` sends `customer_phone`), and `docs/PROGRESS.md`.
 - Open a pull request for the branch once the known issues below are fixed.
 
 ## Verified
