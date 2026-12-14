@@ -1,10 +1,12 @@
 from collections import defaultdict
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models.menu_item import MenuItem
 from app.models.order import Order
 from app.models.order_item import OrderItem
+from app.models.restaurant_table import RestaurantTable
 from app.models.table_session import TableSession
 from app.services.orders import OrderError
 
@@ -17,38 +19,47 @@ ALLOWED_TRANSITIONS = {
 
 
 def get_orders_since(db: Session, restaurant_id: int, after_order_id: int) -> list[dict]:
-    """Return every order for this restaurant with an id greater than after_order_id."""
-    orders = (
-        db.query(Order)
+    """
+    Return the orders the kitchen screen needs to show:
+    every order not yet served, plus any order newer than after_order_id.
+    A screen that was offline can't miss a status change this way.
+    """
+    rows = (
+        db.query(Order, RestaurantTable.table_number)
         .join(TableSession, Order.session_id == TableSession.id)
-        .filter(TableSession.restaurant_id == restaurant_id, Order.id > after_order_id)
+        .join(RestaurantTable, TableSession.table_id == RestaurantTable.id)
+        .filter(
+            TableSession.restaurant_id == restaurant_id,
+            or_(Order.kitchen_status != "served", Order.id > after_order_id),
+        )
         .order_by(Order.id)
         .all()
     )
-    if not orders:
+    if not rows:
         return []
 
     # One query for all the items, instead of one query per order.
-    rows = (
+    item_rows = (
         db.query(OrderItem, MenuItem.name_en)
         .join(MenuItem, OrderItem.menu_item_id == MenuItem.id)
-        .filter(OrderItem.order_id.in_([o.id for o in orders]))
+        .filter(OrderItem.order_id.in_([order.id for order, _ in rows]))
         .order_by(OrderItem.id)
         .all()
     )
     items_by_order = defaultdict(list)
-    for item, name_en in rows:
+    for item, name_en in item_rows:
         items_by_order[item.order_id].append({"name": name_en, "quantity": item.quantity})
 
     return [
         {
-            "id": o.id,
-            "session_id": o.session_id,
-            "is_add_on": o.is_add_on,
-            "kitchen_status": o.kitchen_status,
-            "items": items_by_order[o.id],
+            "id": order.id,
+            "session_id": order.session_id,
+            "table_number": table_number,
+            "is_add_on": order.is_add_on,
+            "kitchen_status": order.kitchen_status,
+            "items": items_by_order[order.id],
         }
-        for o in orders
+        for order, table_number in rows
     ]
 
 
