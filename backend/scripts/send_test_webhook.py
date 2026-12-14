@@ -1,6 +1,7 @@
 import json
 import sys
 import time
+import uuid
 
 import httpx
 
@@ -16,7 +17,7 @@ def build_body(order_id: str, amount_rupees: str, status: str) -> dict:
         "data": {
             "order": {"order_id": order_id, "order_amount": float(amount_rupees), "order_currency": "INR"},
             "payment": {
-                "cf_payment_id": "999000111",
+                "cf_payment_id": f"TEST-{uuid.uuid4().hex[:12]}",
                 "payment_status": status,
                 "payment_amount": float(amount_rupees),
                 "payment_currency": "INR",

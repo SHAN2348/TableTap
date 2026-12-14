@@ -1,18 +1,27 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { CartProvider } from './CartContext'
+import Cart from './pages/Cart'
 import Menu from './pages/Menu'
+import OrderTracker from './pages/OrderTracker'
+import PaymentResult from './pages/PaymentResult'
 import PinGate from './pages/PinGate'
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/t/:qrToken" element={<PinGate />} />
-        <Route path="/menu" element={<Menu />} />
-        <Route
-          path="*"
-          element={<p className="p-6 text-center text-muted">Scan the QR code on your table to start.</p>}
-        />
-      </Routes>
-    </BrowserRouter>
+    <CartProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/t/:qrToken" element={<PinGate />} />
+          <Route path="/menu" element={<Menu />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/orders" element={<OrderTracker />} />
+          <Route path="/payment-result" element={<PaymentResult />} />
+          <Route
+            path="*"
+            element={<p className="p-6 text-center text-muted">Scan the QR code on your table to start.</p>}
+          />
+        </Routes>
+      </BrowserRouter>
+    </CartProvider>
   )
 }

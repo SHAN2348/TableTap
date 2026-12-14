@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, kitchen, menu, orders, payments, tables, webhooks
+from app.api.routes import auth, kitchen, menu, orders, payments, service_requests, tables, webhooks
 
 app = FastAPI(title="TableTap API", version="0.1.0")
 
@@ -16,6 +16,7 @@ app.add_middleware(
 
 app.include_router(menu.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
+app.include_router(service_requests.router, prefix="/api")
 app.include_router(kitchen.router, prefix="/api")
 app.include_router(payments.router, prefix="/api")
 app.include_router(webhooks.router, prefix="/api")

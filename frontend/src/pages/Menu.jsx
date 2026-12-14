@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError, getMenu, getMyTable } from '../api'
 import MenuItemCard from '../components/MenuItemCard'
+import { useCart } from '../useCart'
+import { formatRupees } from '../format'
 import { loadTableToken } from '../tableSession'
 
 const DIET_FILTERS = [
@@ -14,19 +17,19 @@ function Message({ text }) {
 }
 
 export default function Menu() {
+  const cart = useCart()
   const [table, setTable] = useState(null)
   const [items, setItems] = useState([])
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() =>
+  loadTableToken() ? '' : 'Scan the QR code on your table to open the menu.'
+)
   const [category, setCategory] = useState('All')
   const [diet, setDiet] = useState('all')
   const [showLocal, setShowLocal] = useState(false)
 
   useEffect(() => {
     const token = loadTableToken()
-    if (!token) {
-      setError('Scan the QR code on your table to open the menu.')
-      return
-    }
+    if (!token) return
 
     // "cancelled" stops a slow response from updating the page after it has unmounted.
     let cancelled = false
@@ -70,17 +73,20 @@ export default function Menu() {
   if (!table) return <Message text="Loading the menu…" />
 
   return (
-    <main className="mx-auto max-w-xl px-4 pb-10">
+    <main className="mx-auto max-w-xl px-4 pb-28">
       <header className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pb-3 pt-4 backdrop-blur">
         <div className="flex items-center justify-between">
           <p className="font-display text-2xl font-semibold">Table {table.table_number}</p>
-          <button
-            type="button"
-            onClick={() => setShowLocal((on) => !on)}
-            className="rounded-full border-2 border-ink/20 px-3 py-1 text-sm font-semibold"
-          >
-            {showLocal ? 'English' : 'Local'}
-          </button>
+          <div className="flex items-center gap-3">
+            <Link to="/orders" className="text-sm font-semibold text-chili">My orders</Link>
+            <button
+              type="button"
+              onClick={() => setShowLocal((on) => !on)}
+              className="rounded-full border-2 border-ink/20 px-3 py-1 text-sm font-semibold"
+            >
+              {showLocal ? 'English' : 'Local'}
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -117,7 +123,28 @@ export default function Menu() {
       {visible.length === 0 ? (
         <p className="py-10 text-center text-muted">No dishes match these filters.</p>
       ) : (
-        visible.map((item) => <MenuItemCard key={item.id} item={item} showLocal={showLocal} />)
+        visible.map((item) => (
+          <MenuItemCard
+            key={item.id}
+            item={item}
+            showLocal={showLocal}
+            quantity={cart.quantityOf(item.id)}
+            onAdd={() => cart.add(item)}
+            onRemove={() => cart.remove(item)}
+          />
+        ))
+      )}
+
+      {cart.count > 0 && (
+        <Link
+          to="/cart"
+          className="fixed bottom-4 left-4 right-4 mx-auto flex max-w-xl items-center justify-between rounded-2xl bg-ink px-5 py-4 text-paper shadow-lg"
+        >
+          <span>
+            {cart.count} item{cart.count === 1 ? '' : 's'} · {formatRupees(cart.totalPaise)}
+          </span>
+          <span className="font-semibold">View order →</span>
+        </Link>
       )}
     </main>
   )

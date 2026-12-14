@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.payment import Payment
@@ -44,7 +45,19 @@ def apply_cashfree_event(db: Session, event: dict) -> str:
             db.rollback()
             return "rejected: amount mismatch"
 
-        payment.gateway_payment_id = str(payment_info.get("cf_payment_id", ""))
+        cf_payment_id = str(payment_info.get("cf_payment_id", ""))
+        # Two different orders must never share a gateway payment ID. Refuse the clash
+        # with a normal reply, so the gateway stops retrying instead of getting an error.
+        clash = (
+            db.query(Payment)
+            .filter(Payment.gateway_payment_id == cf_payment_id, Payment.id != payment.id)
+            .first()
+        )
+        if clash is not None:
+            db.rollback()
+            return "ignored: payment id already used"
+
+        payment.gateway_payment_id = cf_payment_id
         payment.signature_verified = True
 
         if gateway_status == "SUCCESS":
@@ -67,7 +80,12 @@ def apply_cashfree_event(db: Session, event: dict) -> str:
             db.rollback()
             return f"ignored: status {gateway_status}"
 
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # The database caught a clash that the check above missed. Treat it the same way.
+            db.rollback()
+            return "ignored: payment id already used"
         return outcome
     except Exception:
         db.rollback()

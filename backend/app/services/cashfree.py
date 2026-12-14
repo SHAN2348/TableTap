@@ -1,4 +1,4 @@
-
+import os
 
 import httpx
 
@@ -8,6 +8,8 @@ from app.core.config import get_required
 CASHFREE_BASE_URL = "https://sandbox.cashfree.com/pg"
 # Cashfree's API version, as shown in their docs. Update only after checking the docs.
 CASHFREE_API_VERSION = "2025-01-01"
+# Where Cashfree sends the customer after payment. Set FRONTEND_URL in .env for other environments.
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
 
 def create_cashfree_order(
@@ -35,6 +37,10 @@ def create_cashfree_order(
         "customer_details": {
             "customer_id": customer_id,
             "customer_phone": customer_phone,
+        },
+        "order_meta": {
+            # {{order_id}} is a placeholder that Cashfree replaces with the real order id.
+            "return_url": f"{FRONTEND_URL}/payment-result?order_id={{order_id}}",
         },
     }
 

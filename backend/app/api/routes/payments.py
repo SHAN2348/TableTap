@@ -38,4 +38,7 @@ async def create_online_payment(
     except httpx.HTTPError:
         # Cashfree rejected the request or could not be reached. That is a gateway problem (502),
         # not a bug in our server (500). Don't pass the gateway's error text to the client.
-        raise HTTPException(status_code=502, detail="Payment gateway is unavailable. Please try again.")
+        raise HTTPException(
+            status_code=502,
+            detail="Payment gateway is unavailable. Please try again.",
+        )

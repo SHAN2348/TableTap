@@ -1,6 +1,6 @@
 import { formatRupees } from '../format'
 
-export default function MenuItemCard({ item, showLocal }) {
+export default function MenuItemCard({ item, showLocal, quantity, onAdd, onRemove }) {
   const name = showLocal && item.name_local ? item.name_local : item.name_en
 
   return (
@@ -22,6 +22,38 @@ export default function MenuItemCard({ item, showLocal }) {
         </div>
         {item.description && <p className="mt-1 text-sm text-muted">{item.description}</p>}
         <p className="mt-2 font-semibold text-chili">{formatRupees(item.price_paise)}</p>
+
+        <div className="mt-3">
+          {quantity === 0 ? (
+            <button
+              type="button"
+              onClick={onAdd}
+              className="rounded-full bg-chili px-4 py-1.5 text-sm font-semibold text-paper"
+            >
+              Add
+            </button>
+          ) : (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label={`Remove one ${item.name_en}`}
+                className="h-8 w-8 rounded-full bg-ink/10 font-semibold"
+              >
+                −
+              </button>
+              <span className="w-6 text-center font-semibold">{quantity}</span>
+              <button
+                type="button"
+                onClick={onAdd}
+                aria-label={`Add one ${item.name_en}`}
+                className="h-8 w-8 rounded-full bg-chili font-semibold text-paper"
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       {item.image_url && (
         <img
