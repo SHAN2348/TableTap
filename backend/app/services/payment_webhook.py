@@ -7,9 +7,6 @@ from app.models.payment import Payment
 from app.models.table_session import TableSession
 import app.models  # noqa: F401  loads every model before any query runs
 
-# Once a payment reaches one of these, later events must not change it.
-FINAL_STATUSES = {"completed", "failed"}
-
 
 def apply_cashfree_event(db: Session, event: dict) -> str:
     """
@@ -34,14 +31,17 @@ def apply_cashfree_event(db: Session, event: dict) -> str:
         )
         if payment is None:
             return "ignored: unknown order"
-        if payment.status in FINAL_STATUSES:
+        if payment.status == "completed":
             # Gateways may resend an event. The second copy changes nothing.
             return "ignored: already final"
+        if payment.status == "failed" and gateway_status != "SUCCESS":
+            # A cancelled or failed payment only changes if the customer actually paid.
+            return "ignored: already failed"
 
         # Cashfree reports rupees as a decimal. Convert to paise and compare exactly.
         paid_paise = round(float(payment_info.get("payment_amount", 0)) * 100)
         if paid_paise != payment.amount_paise:
-            # Never complete a payment for the wrong amount. Leave it pending for review.
+            # Never complete a payment for the wrong amount. Leave it for review.
             db.rollback()
             return "rejected: amount mismatch"
 
@@ -57,22 +57,29 @@ def apply_cashfree_event(db: Session, event: dict) -> str:
             db.rollback()
             return "ignored: payment id already used"
 
-        payment.gateway_payment_id = cf_payment_id
-        payment.signature_verified = True
+        table_session = (
+            db.query(TableSession)
+            .filter(TableSession.id == payment.session_id)
+            .with_for_update()
+            .one()
+        )
 
         if gateway_status == "SUCCESS":
+            if table_session.status == "closed":
+                # The bill was already settled another way, for example in cash.
+                # Don't apply this payment. The owner refunds it by hand.
+                db.rollback()
+                return "ignored: bill already closed, refund needed"
+            payment.gateway_payment_id = cf_payment_id
+            payment.signature_verified = True
             payment.status = "completed"
-            table_session = (
-                db.query(TableSession)
-                .filter(TableSession.id == payment.session_id)
-                .with_for_update()
-                .one()
-            )
             table_session.status = "closed"
             table_session.closed_at = datetime.now(timezone.utc)
             outcome = "completed"
         elif gateway_status in {"FAILED", "USER_DROPPED"}:
             # Marking it failed frees the table for a new payment attempt.
+            payment.gateway_payment_id = cf_payment_id
+            payment.signature_verified = True
             payment.status = "failed"
             outcome = "failed"
         else:
