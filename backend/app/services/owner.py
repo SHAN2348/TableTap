@@ -10,7 +10,10 @@ from app.services.orders import OrderError
 
 
 def floor_status(db: Session, restaurant_id: int) -> list[dict]:
-    """Every table with its latest bill, its running total, and whether an online payment is waiting."""
+    """
+    Every table with its latest bill, its running total, the QR token (to build the QR code),
+    and the id of any online payment still waiting (so the owner can cancel it).
+    """
     tables = (
         db.query(RestaurantTable)
         .filter(RestaurantTable.restaurant_id == restaurant_id)
@@ -28,24 +31,25 @@ def floor_status(db: Session, restaurant_id: int) -> list[dict]:
         is_open = latest is not None and latest.status != "closed"
 
         bill_total = None
-        online_pending = False
+        pending_payment_id = None
         if is_open:
             bill_total = get_session_bill(db, latest.id)["total_paise"]
-            online_pending = (
+            pending = (
                 db.query(Payment)
                 .filter(Payment.session_id == latest.id, Payment.status == "pending")
                 .first()
-                is not None
             )
+            pending_payment_id = pending.id if pending else None
 
         result.append(
             {
                 "table_id": table.id,
                 "table_number": table.table_number,
+                "qr_token": table.qr_token,
                 "session_id": latest.id if latest else None,
                 "session_status": latest.status if latest else None,
                 "bill_total_paise": bill_total,
-                "online_payment_pending": online_pending,
+                "pending_payment_id": pending_payment_id,
             }
         )
     return result
