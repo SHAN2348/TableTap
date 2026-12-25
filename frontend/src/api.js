@@ -107,3 +107,34 @@ export function kitchenSocketUrl(restaurantId, token) {
   const wsBase = API_URL.replace(/^http/, 'ws')
   return `${wsBase}/kitchen/${restaurantId}/ws?token=${encodeURIComponent(token)}`
 }
+
+
+export function ownerLogin(ownerEmail, password) {
+  return request('/auth/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ owner_email: ownerEmail, password }),
+  })
+}
+
+export function ownerFloor(token) {
+  return request('/owner/floor', { headers: authed(token) })
+}
+
+export function ownerCloseCash(token, sessionId) {
+  return request(`/owner/sessions/${sessionId}/close-cash`, {
+    method: 'POST',
+    headers: authed(token),
+  })
+}
+
+export function ownerCancelPayment(token, paymentId) {
+  return request(`/owner/payments/${paymentId}/cancel`, {
+    method: 'POST',
+    headers: authed(token),
+  })
+}
+
+export function ownerSummary(token, day) {
+  const query = day ? `?day=${day}` : ''
+  return request(`/owner/summary${query}`, { headers: authed(token) })
+}
