@@ -138,3 +138,24 @@ export function ownerSummary(token, day) {
   const query = day ? `?day=${day}` : ''
   return request(`/owner/summary${query}`, { headers: authed(token) })
 }
+
+
+export function ownerMenu(token) {
+  return request('/owner/menu', { headers: authed(token) })
+}
+
+export function ownerCreateDish(token, dish) {
+  return request('/owner/menu', {
+    method: 'POST',
+    headers: authed(token),
+    body: JSON.stringify(dish),
+  })
+}
+
+export function ownerUpdateDish(token, itemId, changes) {
+  return request(`/owner/menu/${itemId}`, {
+    method: 'PATCH',
+    headers: authed(token),
+    body: JSON.stringify(changes),
+  })
+}
