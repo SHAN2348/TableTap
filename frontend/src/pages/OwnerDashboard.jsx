@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   ApiError,
@@ -138,12 +138,17 @@ export default function OwnerDashboard() {
           <h1 className="font-display text-3xl font-semibold">Owner dashboard</h1>
           <p className="text-muted">Restaurant {session.restaurantId}</p>
         </div>
-        <button
-          onClick={signOut}
-          className="rounded-xl border-2 border-ink/20 px-4 py-2 font-semibold"
-        >
-          Sign out
-        </button>
+        <div className="flex gap-2">
+          <Link to="/owner/menu" className="rounded-xl bg-chili px-4 py-2 font-semibold text-paper">
+            Menu manager
+          </Link>
+          <button
+            onClick={signOut}
+            className="rounded-xl border-2 border-ink/20 px-4 py-2 font-semibold"
+          >
+            Sign out
+          </button>
+        </div>
       </header>
 
       <section className="mt-6 rounded-2xl border-2 border-ink/10 p-4">
