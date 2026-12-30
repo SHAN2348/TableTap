@@ -142,6 +142,12 @@ export default function OwnerDashboard() {
           <Link to="/owner/menu" className="rounded-xl bg-chili px-4 py-2 font-semibold text-paper">
             Menu manager
           </Link>
+            <Link
+              to="/owner/qr"
+              className="rounded-xl border-2 border-ink/20 px-4 py-2 font-semibold"
+            >
+              QR sheet
+            </Link>
           <button
             onClick={signOut}
             className="rounded-xl border-2 border-ink/20 px-4 py-2 font-semibold"
