@@ -4,7 +4,7 @@
 
 Working name was DineQR. Renamed to TableTap on 2026-12-05.
 
-Last updated: 2026-12-25 (after PR #8).
+Last updated: 2026-12-30 (after PR #11).
 
 ---
 
@@ -33,19 +33,19 @@ Last updated: 2026-12-25 (after PR #8).
 ### A. Customer Mobile Web App (zero app, no login required)
 
 - **Instant QR scan and table lock:** scanning the QR opens the menu locked to that table. A 4-digit Table PIN, printed on the table stand, prevents prank orders from outside.
-- **Multi-language toggle:** one-tap switch between English and local languages (Telugu and Hindi), so diners of all ages can browse and order comfortably.
-- **Smart menu and filters:** category tabs, Veg / Non-Veg filter, "Bestseller" badges, and automatic hiding of out-of-stock dishes.
+- **Multi-language toggle:** one-tap switch between English and local languages (Telugu and Hindi), so diners of all ages can browse and order comfortably. *One local name per dish for now. Telugu and Hindi fields not decided.*
+- **Smart menu and filters:** category tabs, Veg / Non-Veg filter, "Bestseller" badges, and automatic hiding of out-of-stock dishes. *Hides sold-out dishes. Category tabs, filters and badges are not built yet.*
 - **Running tab (add-on orders):** customers do not pay per item. One active table session covers the meal. The customer places an initial order and later taps "Order More / Add-On Items" to add rotis, beverages, or dishes to the same running bill.
 - **Live order status tracker:** a real-time progress bar on the customer's phone: Order Sent, Cooking in Kitchen, Ready / On the Way.
 - **Quick service call buttons:** one-tap silent alerts to staff: Request Water, Clean Table, Call Waiter.
 - **Flexible checkout:**
-  - **Pay online** (UPI, cards, NetBanking) through Cashfree, with an automated digital receipt.
+  - **Pay online** (UPI, cards, NetBanking) through Cashfree, with an automated digital receipt. *Digital receipt not built.*
   - **Pay cash at counter:** alerts the cashier desk with the table number and the exact bill total.
 
 ### B. Kitchen Display System (KDS), tablet or laptop screen
 
 - **Real-time order queue:** new orders appear instantly with an audio chime. No manual refresh.
-- **New order vs. add-on highlighting:** tickets are badged as New Table Order or Add-On Order, so chefs prioritize fast add-ons for tables already eating.
+- **New order vs. add-on highlighting:** tickets are badged as New Table Order or Add-On Order, so chefs prioritize fast add-ons for tables already eating. *Badges not confirmed in the current screen.*
 - **Live service alerts:** incoming table requests, such as "Table 4 needs Water", with a dismiss button once handled.
 - **One-tap status progression:** kitchen staff update orders from Pending to Preparing to Served. The customer's screen updates live.
 
@@ -54,13 +54,20 @@ Last updated: 2026-12-25 (after PR #8).
 - **Live floor map:** a visual grid of all tables, color-coded:
   - Available (green)
   - Occupied / active bill (yellow)
-  - Cash payment pending (red)
+  - Cash payment pending (red). *The "cash pending" status is shown but no screen sets it yet.*
   - One-click "Mark Cash Paid and Close Table" button
   - Cancel button for an online payment that is still waiting
   - QR code per table (built in the browser from the table's QR token)
-- **Table and printable QR generator:** add or remove tables, set or rotate 4-digit table PINs, and generate printable QR codes. *QR codes on the floor map are done. Printable sheet and table add/remove are still to do.*
-- **Menu and stock manager:** add and edit dishes, update prices, manage bilingual names, and toggle items In-Stock / Sold-Out immediately during peak hours. *Backend done. Screen still to do.*
-- **Daily sales and analytics:** daily revenue, total orders, UPI vs. cash breakdown, and top-selling dishes. *Daily totals (revenue, online vs. cash, bills paid) are done. Total orders and top-selling dishes are not built yet.*
+- **Table and printable QR generator:** add or remove tables, set or rotate 4-digit table PINs, and generate printable QR codes.
+  - *Printable QR sheet: done.*
+  - *Add or remove tables: not built.*
+  - *Set or rotate table PINs: not built.* PINs are stored as hashes, so the owner needs a screen to set them.
+- **Menu and stock manager:** add and edit dishes, update prices, manage bilingual names, and toggle items In-Stock / Sold-Out immediately during peak hours.
+  - *Done: add dish, edit price, sold-out toggle.*
+  - *Not built: editing names and bilingual names from the screen, and bestseller toggle.* The API already supports them.
+- **Daily sales and analytics:** daily revenue, total orders, UPI vs. cash breakdown, and top-selling dishes.
+  - *Done: daily revenue, online vs. cash, bills paid.*
+  - *Not built: total order count and top-selling dishes.*
 
 ---
 
@@ -71,7 +78,7 @@ PostgreSQL, built around 8 core tables. Every table links to a `restaurant_id`.
 | # | Table | Stores |
 |---|---|---|
 | 1 | `restaurants` | Store details, address, owner login credentials |
-| 2 | `restaurant_tables` | Table numbers, unique QR tokens, 4-digit security PINs, current occupancy status |
+| 2 | `restaurant_tables` | Table numbers, unique QR tokens, 4-digit security PINs (hashed), current occupancy status |
 | 3 | `menu_items` | Dish names (English and local), descriptions, prices, categories, Veg/Non-Veg tags, Bestseller flags, availability |
 | 4 | `table_sessions` | One customer group's whole meal: Active, Cash Pending, Closed. Running bill total |
 | 5 | `orders` | Individual batches placed in a session. Initial vs. add-on flag, kitchen status |
@@ -90,7 +97,7 @@ PostgreSQL, built around 8 core tables. Every table links to a `restaurant_id`.
 | Database | Serverless PostgreSQL | Neon | 0.5 GB storage. Sleeps after 5 minutes idle, auto-wakes in about 1 second. No 7-day pausing. SQLAlchemy connection pre-ping |
 | Keep-alive monitor | HTTP health ping on `/health` | UptimeRobot | Keeps the backend from spinning down during service hours |
 | Payment gateway | Cashfree Payments, sandbox (test) environment | Cashfree | Free sandbox with `TEST_`-style test credentials and webhook signature verification. No live KYC needed for testing |
-| Image storage | Food photos, optimized | Cloudinary | 25 GB free storage and bandwidth. Auto-compresses dish images |
+| Image storage | Food photos, optimized | Cloudinary | 25 GB free storage and bandwidth. Auto-compresses dish images. *Not yet connected.* |
 
 **Payment gateway note (2026-12-06):** the original plan used Razorpay test mode. Razorpay's signup asked for a PAN, which the owner did not want to provide, so the payment gateway was switched to Cashfree's sandbox. Only the gateway changed. The payment features, the data model, and the rules are the same.
 
@@ -119,7 +126,7 @@ PostgreSQL, built around 8 core tables. Every table links to a `restaurant_id`.
 | 7 | 3 | Backend: open a table session on unlock, require the table token on ordering and payment routes. Then the customer app: QR menu, PIN gate, bilingual switcher (done) |
 | 8 | 3 | Cart, order tracker, service buttons, checkout (Cashfree checkout in the browser) (done) |
 | 9 | 4 | Kitchen display with sound alerts, status buttons, browser reconnect loop calling the catch-up endpoint (done) |
-| 10 | 4 | Owner dashboard. Parts 1–4 done: floor map and cash close, cancel stuck payments, owner menu API, daily summary, owner screen with login, floor map, QR codes and daily totals. Still to do: owner menu manager UI, printable QR sheet |
+| 10 | 4 | Owner dashboard (done, parts 1–6): floor map and cash close, cancel stuck payments, owner menu API, daily summary, owner screen with login, floor map, QR codes and daily totals, menu manager UI, printable QR sheet. Not built: add or remove tables, set or rotate table PINs |
 | 11 | 5 | Deploy backend (Render), frontend (Vercel), UptimeRobot keep-alive, plus agreed fixes (kitchen lockout, gateway timeout keeps payment pending, Vercel address in CORS, Alembic) |
 | 12 | 5 | End-to-end test: real order, sandbox payment, cash close |
 
@@ -252,8 +259,10 @@ tableTap/
 │       └── pages/
 │           ├── Menu, Cart, OrderTracker, PinGate, PaymentResult
 │           ├── KitchenLogin, KitchenScreen
-│           ├── OwnerLogin, OwnerDashboard (floor map, QR codes, daily totals)
-│           └── menu manager and QR sheet pages (to do, Module 10)
+│           ├── OwnerLogin          owner login
+│           ├── OwnerDashboard      floor map, QR codes, daily totals
+│           ├── OwnerMenu           menu manager: add dish, edit price, sold-out toggle
+│           └── OwnerQrSheet        printable table QR codes
 └── docs/
     ├── PROJECT.md
     └── PROGRESS.md
